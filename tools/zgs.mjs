@@ -182,7 +182,7 @@ function inspectApk(file) {
   const permissions = [...new Set([...(pd.stdout || '').matchAll(/uses-permission: name='([^']+)'/g)].map(x => x[1]))];
   return { package: m[1], code: Number(m[2]), version: m[3], certs: [...new Set(certs)], permissions };
 }
-const EXE = /^(.*?)[-_ ](Setup|Portable)[-_ ]v?(\d+(?:\.\d+){1,3})(?:-x64)?\.exe$/i;
+const EXE = /^(.*?)[-_ ](Setup|Portable)[-_ ]v?(\d+(?:\.\d+){1,3}(?:-beta)?)(?:-x64)?\.exe$/i;   // e.g. Bambowl-Setup-1.6.12-beta.exe
 
 // A web app: the finished site in <build folder>\web\ (index.html at its top), with web\version.json
 // {"version":"1.2.0"}. It is copied into this repo at web/<id>/ and served at <baseUrl>/web/<id>/.
@@ -206,7 +206,7 @@ function findWeb(app, folder) {
   if (!fs.existsSync(path.join(dir, 'index.html'))) stop(`${dir} has no index.html at its top. Put the finished web app (the build output) there.`);
   let v;
   try { v = JSON.parse(fs.readFileSync(path.join(dir, 'version.json'), 'utf8')).version; } catch { v = null; }
-  if (!/^\d+(\.\d+){1,3}$/.test(v || '')) stop(`${dir}\\version.json must say the version, e.g. {"version":"1.2.0"}. The web app reads it to know when it's out of date.`);
+  if (!/^\d+(\.\d+){1,3}(-beta)?$/.test(v || '')) stop(`${dir}\\version.json must say the version, e.g. {"version":"1.2.0"}. The web app reads it to know when it's out of date.`);
   const list = webFiles(dir), size = list.reduce((n, f) => n + f.size, 0);
   if (size > WEB_MAX_TOTAL) stop(`The web app is ${mb(size)}; the limit is ${mb(WEB_MAX_TOTAL)}.`);
   // one fingerprint for the whole folder: every file's path and SHA-256, in order
@@ -266,7 +266,10 @@ function findBuild(app, folder) {
     } else if (head.subarray(0, 2).toString() !== 'MZ') stop(`${f.name} is not a Windows program.`);
   }
   const versions = [...new Set(picked.map(f => f.version))];
-  if (versions.length > 1) stop(`The files have different versions (${picked.map(f => `${f.name}=${f.version}`).join(', ')}). Publish one platform at a time with --platform.`);
+  if (versions.length > 1) stop(`The files have different versions (${picked.map(f => `${f.name}=${f.version}`).join(', ')}).\n` +
+    `  All of a release's files must carry the same version, beta label included (the APK's is set inside it, as versionName).\n` +
+    `  Ask the app's chat to rebuild so they match, e.g. Bambowl-Setup-1.6.12-beta.exe and web\\version.json {"version":"1.6.12-beta"}.\n` +
+    `  (Or publish one platform now with --platform android|windows|web.)`);
   return { version: versions[0], code, permissions, files: picked };
 }
 
