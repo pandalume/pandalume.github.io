@@ -82,7 +82,9 @@ ${everyone.length ? `<section><div class="sec-row"><h2 class="sec">Public <span 
   const PLAT = { android: 'Android', windows: 'Windows', web: 'Web app' };
   const ORDER = { android: 0, windows: 1, web: 2 }, byPlat = (x, y) => (ORDER[x] ?? 9) - (ORDER[y] ?? 9);
   const HINT = { apk: 'Android app', setup: 'Installs with a Start menu shortcut', portable: 'Runs without installing', web: 'Runs in your browser: iPhone, iPad, any computer' };
-  const chips = app => Object.keys(app.platforms || {}).sort(byPlat).map(p => `<span class="chip">${PLAT[p]}</span>`).join('');
+  // only platforms with a version out (a platform that isn't made yet never shows); nothing out yet: what's planned
+  const shown = app => { const all = Object.keys(app.platforms || {}).sort(byPlat), live = all.filter(p => latestFor(app, p)); return live.length ? live : all; };
+  const chips = app => shown(app).map(p => `<span class="chip">${PLAT[p]}</span>`).join('');
   let apps = [], me = null;
 
   // The list, laid out like the main site's home page: apps and games apart, by genre when there are many.
@@ -123,7 +125,7 @@ ${mine.length ? `<section><div class="sec-row"><h2 class="sec">Just me <span cla
 
   // One app, laid out like its page on the main site.
   function detailView(app) {
-    const plats = Object.keys(app.platforms || {}).sort(byPlat);
+    const plats = shown(app);
     const latestAny = (app.releases || []).find(r => r.status === 'live');
     const facts = [latestAny && ['Version', latestAny.version], latestAny && ['Updated', date(latestAny.date)],
       ...plats.map(p => app.platforms[p].requires && [plats.length > 1 ? PLAT[p] : 'Requires', app.platforms[p].requires.replace(' or newer', '+')])].filter(Boolean);

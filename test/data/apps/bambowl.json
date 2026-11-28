@@ -30,6 +30,9 @@
     },
     "web": {
       "requires": "Any modern browser"
+    },
+    "windows": {
+      "requires": "Windows 10 or 11"
     }
   },
   "releases": [

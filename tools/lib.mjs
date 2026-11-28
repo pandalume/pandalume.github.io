@@ -129,6 +129,15 @@ export function windowsFeed(site, app) {
   return { name: r.version, notes: r.notes, published: r.date, page: appUrl(site, app), files };
 }
 
+/** The platforms an app's page shows: only those with a live version (a platform that isn't made yet never appears).
+ *  An app with nothing out yet shows what's planned, as "Coming soon". Android first, then Windows, then web. */
+const PORDER = { android: 0, windows: 1, web: 2 };
+export function shownPlatforms(app) {
+  const all = Object.keys(app.platforms || {}).sort((x, y) => (PORDER[x] ?? 9) - (PORDER[y] ?? 9));
+  const live = all.filter(p => latestFor(app, p));
+  return live.length ? live : all;
+}
+
 /** Web app: where it lives and which version is there. The web app reads this to offer "New version, reload". */
 export function webFeed(site, app) {
   const r = latestFor(app, 'web');

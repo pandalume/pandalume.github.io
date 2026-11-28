@@ -188,6 +188,14 @@ t('family web app: a sign-in gate only, never its files', () => {
   assert.ok(!fs.existsSync(out('web/secret-app')) && !fs.existsSync(out('api/secret-app/web.json')) && !fs.existsSync(out('family/web/secret-app/app')));
 });
 t('just-me apps get no web gate', () => assert.ok(!fs.existsSync(out('family/web/only-me'))));
+t('a platform with nothing released never shows (Bambowl lists Windows but has no Windows version)', () => {
+  const h = html('apps/bambowl/index.html');
+  assert.ok(!h.includes('data-platform="windows"') && !/<span class="chip">Windows<\/span>/.test(h), 'Windows panel or chip shown');
+  const card = html('index.html').match(/<a class="card app-card[^"]*" href="\/apps\/bambowl\/"[\s\S]*?<\/a>/)[0];
+  assert.ok(!card.includes('Windows') && card.includes('data-platforms="android web"'), 'home card lists Windows');
+  assert.ok(!fs.existsSync(out('api/bambowl/windows.json')));
+  assert.ok(h.includes('data-platform="android"') && h.includes('data-platform="web"'));
+});
 t('apps without a web version get no web feed or folder', () => assert.ok(!fs.existsSync(out('api/quillix-note/web.json')) && !fs.existsSync(out('web/quillix-note'))));
 
 console.log('motion (Studio Standards: smooth on any phone)');

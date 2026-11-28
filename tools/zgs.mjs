@@ -242,7 +242,8 @@ function findBuild(app, folder) {
   const web = findWeb(app, folder);
   if (web) files.push(web);
   const only = flags.platform;
-  const picked = files.filter(f => (app.platforms[KINDS[f.kind]] || f.kind === 'web') && (!only || KINDS[f.kind] === only));
+  // Any app can have any of the three: a build for a platform the app doesn't have yet adds it (see publish).
+  const picked = files.filter(f => !only || KINDS[f.kind] === only);
   if (!picked.length) stop(`No ${only || ''} build for ${app.name} in ${folder} (looked for .apk, *-Setup-<ver>.exe, *-Portable-<ver>.exe, web\\index.html).`);
   for (const k of ['apk', 'setup', 'portable']) if (picked.filter(f => f.kind === k).length > 1) stop(`More than one ${k} file in ${folder}. Leave only the build to publish.`);
 
@@ -254,7 +255,10 @@ function findBuild(app, folder) {
     const head = Buffer.alloc(4); const fd = fs.openSync(f.full, 'r'); fs.readSync(fd, head, 0, 4, 0); fs.closeSync(fd);
     if (f.kind === 'apk') {
       if (head.toString('hex') !== '504b0304') stop(`${f.name} is not a valid APK (zip).`);
-      const info = inspectApk(f.full), want = app.platforms.android;
+      const info = inspectApk(f.full);
+      if (info.certs.length !== 1) stop(`${f.name} must be signed with exactly one key (it has ${info.certs.length}).`);
+      // first Android build of an app that had none: its package and signing key get pinned now
+      const want = app.platforms.android || (f.pin = { package: info.package, certSha256: info.certs[0] });
       if (info.package !== want.package) stop(`${f.name} is package ${info.package}, expected ${want.package}.`);
       if (info.certs.length !== 1 || info.certs[0] !== want.certSha256)
         stop(`${f.name} is signed with the wrong key.\n  signed with: ${info.certs.join(', ')}\n  expected:    ${want.certSha256}\nIs this a debug build? Build the release APK with the release keystore.`);
@@ -390,7 +394,7 @@ function newAppFromListing(L, folder) {
   if (l.visibility !== 'owner' && !l.dataSafety) stop('listing.json needs "dataSafety" (what the app collects and sends; see Studio Standards README section 9).');
   const platforms = {};
   for (const [p, info] of Object.entries(l.platforms || {})) {
-    if (!PLATFORMS[p]) stop(`listing.json: unknown platform "${p}" (use android or windows).`);
+    if (!PLATFORMS[p]) stop(`listing.json: unknown platform "${p}" (use android, windows or web).`);
     platforms[p] = { ...(info.requires && { requires: info.requires }) };
   }
   if (!Object.keys(platforms).length) stop('listing.json needs "platforms", e.g. { "android": { "requires": "Android 8.0 or newer" } }.');
@@ -459,7 +463,17 @@ async function publish(newApp = null) {
   if (webBuild && vis === 'owner') stop(`${app.name} is just for you, and Just-me apps don't get a web version (the APK or Windows app is all you need). Use --platform to publish the other builds.`);
   if (webBuild && family) packWeb(app, webBuild);                    // family: one private file, opened only after sign-in
   if (webBuild && backfill) stop('--backfill is not for web apps: only the newest web version is kept online.');
-  if (webBuild && !app.platforms.web) { app.platforms = { ...app.platforms, web: { requires: 'Any modern browser' } }; say(c.dim('  first web version: adds "Web app" to the app page')); }
+  // A build for a platform the app didn't have: the platform is added (Android pins its package and signing key).
+  // Its "requires" line comes from listing.json "platforms", else a sensible default.
+  const DEFAULT_REQUIRES = { android: 'Android 8.0 or newer', windows: 'Windows 10 or 11', web: 'Any modern browser' };
+  const added = [];
+  for (const p of new Set(build.files.map(f => KINDS[f.kind]))) {
+    if (app.platforms[p]) continue;
+    const req = listing?.l.platforms?.[p]?.requires || DEFAULT_REQUIRES[p];
+    app.platforms = { ...app.platforms, [p]: { ...(p === 'android' && build.files.find(f => f.pin)?.pin), requires: req } };
+    added.push(p);
+    say(c.b(`  first ${PLATFORMS[p]} version of ${app.name}: adds ${PLATFORMS[p]} to its page`) + (p === 'android' ? c.dim(`\n  key ${app.platforms.android.certSha256}: pinned now, every later Android update must use the same key`) : ''));
+  }
   const WEB_URL = family ? `${SITE().baseUrl}/family/web/${app.id}/` : `${SITE().baseUrl}/web/${app.id}/`;
 
   let notes = addWeb ? same.notes : typeof flags.notes === 'string' ? flags.notes : '';
@@ -549,7 +563,7 @@ async function publish(newApp = null) {
   if (listingChanges.length) applyListing(raw, listing, family);
   if (addWeb) { const r = raw.releases.find(x => x.version === build.version) || stop(`${build.version} is gone from the data. Run Publish again.`); r.files.push(...release.files); }
   else raw.releases = [...(raw.releases || []), release].sort((a, b) => cmpRelease(b, a));
-  if (webBuild && !raw.platforms.web) raw.platforms.web = { requires: 'Any modern browser' };
+  for (const p of added) raw.platforms = { ...raw.platforms, [p]: app.platforms[p] };
   if (family) {
     const errs = validate(SITE(), [{ ...raw, _file: fresh._file }]);
     if (errs.length) stop('The family data would be invalid:\n  ' + errs.join('\n  '));

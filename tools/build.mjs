@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { currentEvents, ROOT, PLATFORMS, KINDS, loadData, latestFor, androidFeed, windowsFeed, webFeed, appUrl, timeline } from './lib.mjs';
+import { currentEvents, ROOT, PLATFORMS, KINDS, loadData, latestFor, androidFeed, windowsFeed, webFeed, shownPlatforms, appUrl, timeline } from './lib.mjs';
 const qrcode = createRequire(import.meta.url)('./vendor/qrcode.cjs');   // MIT, Kazuhiko Arase
 
 const args = process.argv.slice(2);
@@ -127,7 +127,7 @@ const releaseRow = ({ app, r }) => `<li><a class="upd" href="/apps/${app.id}/#${
   <img class="icon" src="${iconOf(app.id)}" alt="" width="44" height="44">
   <span><b>${esc(app.name)} ${esc(r.version)}</b><span class="muted small"> · ${date(r.date)}</span><br><span class="small">${esc(r.notes)}</span></span></a></li>`;
 
-const chips = app => Object.keys(app.platforms).sort(byPlat).map(p => `<span class="chip">${PLATFORMS[p]}</span>`).join('');
+const chips = app => shownPlatforms(app).map(p => `<span class="chip">${PLATFORMS[p]}</span>`).join('');
 
 // Android permissions in plain words (what Play shows under "App permissions"). Internal ones are hidden.
 const PERMS = {
@@ -160,12 +160,12 @@ function permName(full) {
 
 // ---------- home ----------
 function home() {
-  const plats = [...new Set(listed.flatMap(a => Object.keys(a.platforms)))];
+  const plats = [...new Set(listed.flatMap(a => shownPlatforms(a)))];
   const filters = listed.length >= 4 && plats.length > 1 ? `<div class="filters" role="group" aria-label="Filter by platform">
   <button type="button" class="chip-btn on" data-filter="">All</button>${plats.map(p => `<button type="button" class="chip-btn" data-filter="${p}">${PLATFORMS[p]}</button>`).join('')}</div>` : '';
   const card = a => {
     const latest = (a.releases || []).find(r => r.status === 'live');
-    return `<a class="card app-card${latest ? '' : ' soon'}" href="/apps/${a.id}/" data-platforms="${Object.keys(a.platforms).join(' ')}">
+    return `<a class="card app-card${latest ? '' : ' soon'}" href="/apps/${a.id}/" data-platforms="${shownPlatforms(a).join(' ')}">
   <img class="icon" src="${iconOf(a.id)}" alt="" width="64" height="64">
   <div><h3>${esc(a.name)}</h3><p class="muted small">${esc(a.category || '')}</p></div>
   <p class="tag">${esc(a.tagline)}</p>
@@ -285,7 +285,7 @@ function familyPage() {
 <template id="fam-share-qr">${qrSvg(site.baseUrl + '/family/', 200)}</template>
 <script type="application/json" id="family-public">${JSON.stringify(apps.filter(a => a.visibility === 'public').map(a => {   // link-only apps stay unlisted here too
   const latest = (a.releases || []).find(r => r.status === 'live');
-  return { id: a.id, name: a.name, tagline: a.tagline, category: a.category || '', kind: a.kind || 'app', group: a.visibility, platforms: Object.keys(a.platforms).sort(byPlat), version: latest?.version || '', icon: iconOf(a.id), order: a.order ?? 99 };
+  return { id: a.id, name: a.name, tagline: a.tagline, category: a.category || '', kind: a.kind || 'app', group: a.visibility, platforms: shownPlatforms(a), version: latest?.version || '', icon: iconOf(a.id), order: a.order ?? 99 };
 })).replace(/</g, '\\u003c')}</script>
 <p class="small muted">Signing in here tells our server only your email address, to check the invite list. See the <a href="/privacy.html">privacy policy</a>.</p>`
   });
@@ -348,7 +348,7 @@ function ownerPage() {
 
 function appPage(app) {
   if (app.visibility === 'family') return familyStubPage(app);
-  const plats = Object.keys(app.platforms).sort(byPlat);   // Android first: most visitors are on phones
+  const plats = shownPlatforms(app);   // only what's out; Android first: most visitors are on phones
   const latestAny = (app.releases || []).find(r => r.status === 'live');
   const total = appCount(app);
   const primaryFile = p => { const r = latestFor(app, p); return r && r.files.find(f => KINDS[f.kind] === p); };
