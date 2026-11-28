@@ -1,0 +1,61 @@
+{
+ "name": "Quillix Note",
+ "short_name": "Quillix",
+ "description": "Handwriting and typed notes, inspired by the quill pen",
+ "start_url": "/web/quillix-note/",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#111214",
+ "theme_color": "#111214",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "New handwritten note",
+   "url": "./index.html?new=draw"
+  },
+  {
+   "name": "New text note",
+   "url": "./index.html?new=text"
+  }
+ ],
+ "share_target": {
+  "action": "./index.html?share-target=1",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {
+   "title": "title",
+   "text": "text",
+   "url": "url",
+   "files": [
+    {
+     "name": "media",
+     "accept": [
+      "image/*",
+      "application/pdf"
+     ]
+    }
+   ]
+  }
+ },
+ "id": "/web/quillix-note/",
+ "scope": "/web/quillix-note/"
+}

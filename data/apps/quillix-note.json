@@ -13,6 +13,9 @@
       "package": "com.jon.quillixnote",
       "certSha256": "5079521508f07a99bf467b7f691ced39379fccf764b1f3251de8243234905260",
       "requires": "Android 7.0 or newer"
+    },
+    "web": {
+      "requires": "Any modern browser"
     }
   },
   "category": "Productivity",
@@ -89,18 +92,80 @@
       },
       {
         "data": "The audio while you record (for live transcript)",
-        "to": "Your phone's speech recognition service (usually Google), on Android",
+        "to": "Your phone's speech recognition service on Android, or your browser's in the web app (usually Google; Apple in Safari)",
         "why": "Live transcript, only if you turn it on (off by default)"
       }
     ],
     "encryptedInTransit": true,
-    "deletion": "In the app: Settings › Cloud sync › Delete my cloud data. To delete your sign-in account too, email us. Uninstalling removes the notes from that device.",
+    "deletion": "In the app: Settings › Cloud sync › Delete my cloud data. To delete your sign-in account too, email us. Uninstalling removes the notes from that device; in the web app, clearing the site's data in your browser does.",
     "extras": [
       "Works without an account. Nothing leaves your device until you sign in.",
       "No ads and no tracking. Quillix Note has no analytics of its own; on Android, Google’s handwriting reader (ML Kit) sends Google anonymous performance statistics."
     ]
   },
   "releases": [
+    {
+      "version": "1.5.5",
+      "code": 17,
+      "date": "2026-11-29",
+      "status": "live",
+      "notes": "A new start-up animation, updates that tell you when they are ready, and smoother everyday use.",
+      "changes": [
+        "A new start-up: the quill writes its ink line, then your notes appear",
+        "When a new version is out, Quillix Note tells you once and updates in one tap",
+        "On Windows, Quillix Note opens again by itself after an update, and its icon shows correctly on the desktop and taskbar",
+        "Note previews follow your theme: switch between light and dark and they are redrawn to match",
+        "Note pictures in the list no longer flash now and then",
+        "On phones, selecting text right up to the toolbar no longer jumps, and folder and search controls are easier to tap",
+        "Easier-to-read purple text in the light theme, and a gentle press effect on buttons and notes",
+        "Selected folders stay selected while the list updates"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.jon.quillixnote.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Quillix-Note-Android-1.5.5.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.5/Quillix-Note-Android-1.5.5.apk",
+          "size": 24356505,
+          "sha256": "b8e6be019a9ad2b69052530a3cf757a64b17e6a8aa6550316d467960481d5173"
+        },
+        {
+          "kind": "portable",
+          "name": "Quillix-Note-Portable-1.5.5.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.5/Quillix-Note-Portable-1.5.5.exe",
+          "size": 118474476,
+          "sha256": "2c4ca22bce38fd0b8d031c7b929f2fe1efc6ef01c2a4d5fc436438caa5994121"
+        },
+        {
+          "kind": "setup",
+          "name": "Quillix-Note-Setup-1.5.5.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.5/Quillix-Note-Setup-1.5.5.exe",
+          "size": 118800679,
+          "sha256": "2098da592b3c321b5cfc3a43114952decd7f781b1e8b3443b8c1f2dcccb011c3"
+        },
+        {
+          "kind": "web",
+          "name": "quillix-note-web-1.5.5",
+          "url": "https://pandalume.github.io/web/quillix-note/",
+          "size": 14771789,
+          "sha256": "5331bd2061425e81b988a7f043f97ee7985244c115069c537246c2e0e7715bd7"
+        }
+      ]
+    },
     {
       "version": "1.5.4",
       "code": 16,
