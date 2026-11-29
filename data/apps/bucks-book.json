@@ -10,6 +10,9 @@
       "package": "com.pandalume.bucksbook",
       "certSha256": "1d39f35139afb9dd8dae5801e961c1226f8b5f176dc653fe4c0cc1364919474c",
       "requires": "Android 8.0 or newer"
+    },
+    "web": {
+      "requires": "Any modern browser"
     }
   }
 }
