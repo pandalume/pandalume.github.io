@@ -955,13 +955,38 @@ async function menu() {
   const GROUP = { public: 'public', unlisted: 'link only', family: 'family', owner: 'just me' };
   rows.forEach((r, i) => say(`  ${String(i + 1).padStart(2)}. ${r.app.name.padEnd(18)} ${c.dim((GROUP[r.app.visibility] || '').padEnd(10))} live ${r.live.padEnd(9)} ${r.state}`));
   fresh.forEach((n, i) => say(`  ${String(rows.length + i + 1).padStart(2)}. ${n.id.padEnd(18)} ${c.ok('new app, not on Zenith yet')}  ${c.dim(path.relative(CONFIG.finishedApps, n.folder))}`));
-  say(c.dim('\n  s = status and download counts, l = update an app\'s page only (events, text), m = a download was me, r = reset download counts, v = check all links, q = quit'));
+  const readyIds = rows.filter(r => r.ready).map(r => r.app.id);
+  say(c.dim(`\n  Pick one number, or several (e.g. 1 3 4)${readyIds.length > 1 ? `, or a = all ${readyIds.length} that are ready` : ''}.`));
+  say(c.dim('  s = status and download counts, l = update an app\'s page only (events, text), m = a download was me, r = reset download counts, v = check all links, q = quit'));
   const pick = (await ask('\nChoose: ')).toLowerCase();
   if (pick === 's') return status();
   if (pick === 'v') return verify();
   if (pick === 'r') { pos[0] = (await ask('Which app id? (Enter = all apps) ')).trim(); return resetCounts(); }
   if (pick === 'm') { pos[0] = await ask('Which app id (e.g. bambowl)? '); return mine(); }
   if (pick === 'l') { pos[0] = await ask('Which app id (e.g. bambowl)? '); return listingCmd(); }
+  // several at once: one after another in this window; each still shows its details and asks before it goes out
+  const many = pick === 'a' ? rows.filter(r => r.ready).map((r, i) => rows.indexOf(r)) : pick.split(/[\s,]+/).filter(Boolean).map(x => Number(x) - 1);
+  if (pick === 'a' || many.length > 1) {
+    if (many.some(n => !Number.isInteger(n) || n < 0 || n >= rows.length + fresh.length)) return say('Use numbers from the list, e.g. 1 3 4.');
+    if (!many.length) return say('Nothing is ready to publish.');
+    const done = [], failed = [];
+    for (const n of many) {
+      const name = n < rows.length ? rows[n].app.name : fresh[n - rows.length].id;
+      say(c.b(`\n━━━ ${name} (${done.length + failed.length + 1} of ${many.length}) ━━━`));
+      try {
+        if (n >= rows.length) await publish(fresh[n - rows.length]);
+        else { pos[0] = rows[n].app.id; _data = null; await publish(); }
+        done.push(name);
+      } catch (e) {
+        if (!(e instanceof Stop)) throw e;
+        say(c.bad(`✗ ${e.message}`)); failed.push(name);                // one app stopping doesn't stop the others
+      }
+    }
+    say(c.b('\nAll done.'));
+    if (done.length) say(c.ok(`  Finished: ${done.join(', ')}`));
+    if (failed.length) say(c.bad(`  Stopped (see above): ${failed.join(', ')}`));
+    return;
+  }
   const n = Number(pick) - 1;
   if (fresh[n - rows.length]) return publish(fresh[n - rows.length]);
   const row = rows[n];
