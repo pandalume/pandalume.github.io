@@ -93,9 +93,70 @@
     },
     "windows": {
       "requires": "Windows 10 or 11"
+    },
+    "web": {
+      "requires": "Any modern browser"
     }
   },
   "releases": [
+    {
+      "version": "1.6.13",
+      "code": 22,
+      "date": "2026-11-29",
+      "status": "live",
+      "notes": "Sounds, a new launch screen, smoother motion, and Bambowl on Windows and the web.",
+      "changes": [
+        "A new launch animation that flows into Bambowl in light or dark mode, and your recipes show first",
+        "Soft sounds for claims, messages, timers and cooking steps; turn Sounds or Vibration off in Preferences",
+        "Sheets, dialogs and buttons open and press with a softer, springier feel, and animations stop when they can't be seen",
+        "Turns animations down when your phone's Remove animations setting is on",
+        "New Windows app: recipe links, hands-free cooking with Windows' own speech, and alerts from the tray",
+        "New web app: use Bambowl in a browser or add it to an iPhone home screen, with the same account",
+        "In the web app, recipe links import once you sign in, and anything only the apps can do is marked",
+        "Shop items that need a level now check the level from your synced recipes and cooking"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.jon.bambowl.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Bambowl-1.6.13.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.13/Bambowl-1.6.13.apk",
+          "size": 16642457,
+          "sha256": "88f78a89083f57a7e805627661ca3c6abb607e37474035c9c8376e1741e5f25d"
+        },
+        {
+          "kind": "portable",
+          "name": "Bambowl-Portable-1.6.13.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.13/Bambowl-Portable-1.6.13.exe",
+          "size": 122165250,
+          "sha256": "26cca0403ef95ffebcfd32e2c6648b432215ce45c1a84d890e0704276a59c57e"
+        },
+        {
+          "kind": "setup",
+          "name": "Bambowl-Setup-1.6.13.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.13/Bambowl-Setup-1.6.13.exe",
+          "size": 133424631,
+          "sha256": "73c941381b9f41938ad478077c87e8f4e9d99fb08bbd9d8f42c5321fd4148a3e"
+        },
+        {
+          "kind": "web",
+          "name": "bambowl-web-1.6.13",
+          "url": "https://pandalume.github.io/web/bambowl/",
+          "size": 18911927,
+          "sha256": "0556c31505af00135e0aff162049b43787749fddd92eee360bab1ae514c3c7e9"
+        }
+      ]
+    },
     {
       "version": "1.6.11-beta",
       "code": 20,

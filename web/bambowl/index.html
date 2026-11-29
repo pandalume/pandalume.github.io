@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="bambowl-web-version" content="1.6.13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bambowl">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F7F6">
+<title>Bambowl</title>
+<link rel="icon" type="image/png" href="img/logo.png">
+<link rel="stylesheet" href="css/app.css?v=1.6.13">
+<script src="js/boot.js?v=1.6.13"></script>
+</head>
+<body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-mark">
+    <img class="sp-glow" src="img/splash-glow.webp" alt="">
+    <svg class="sp-art" viewBox="0 0 120 120" fill="none" stroke="url(#sp-neon)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <defs><linearGradient id="sp-neon" x1="0" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2EE6C8"/><stop offset=".55" stop-color="#3FD88A"/><stop offset="1" stop-color="#D8F04A"/></linearGradient></defs>
+      <rect class="sp-line" x="10" y="10" width="100" height="100" rx="26" pathLength="1"/>
+      <path class="sp-line" d="M24 62C24 55 96 55 96 62C96 69 24 69 24 62Z" pathLength="1"/>
+      <path class="sp-line" d="M26 62C28 84 44 93 60 93C76 93 92 84 94 62" pathLength="1"/>
+      <path class="sp-line" d="M50 93L48 100H72L70 93" pathLength="1"/>
+      <g class="sp-sticks"><path d="M60 60L86 24"/><path d="M68 62L96 30"/></g>
+    </svg>
+  </div>
+  <b>Bambowl<span class="ink">Bambowl</span></b>
+</div>
+<div id="app">
+
+  <!-- ============ MAIN TABS ============ -->
+  <div class="tabs" id="tabs">
+
+    <!-- RECIPES TAB -->
+    <section class="tab-screen active" id="tab-recipes">
+      <div class="appbar">
+        <button class="avatar-btn" id="btn-avatar-recipes" aria-label="Account"></button>
+        <img class="brand-logo" src="img/logo.png" alt=""><h1 class="appbar-title brand">Bambowl</h1>
+        <button class="iconbtn hdr-btn" id="btn-daily" aria-label="Daily" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 12.6l1.15 2.33 2.57.37-1.86 1.81.44 2.56L12 18.46l-2.3 1.21.44-2.56-1.86-1.81 2.57-.37z" fill="currentColor" stroke-width="1.2"/></svg><i class="hdr-dot" hidden></i></button>
+        <button class="iconbtn hdr-btn" id="btn-mail" aria-label="Mail" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13.5" rx="2.5"/><path d="M3.8 7l8.2 6 8.2-6"/></svg><i class="hdr-dot" hidden></i></button>
+        <button class="bb-chip" id="bb-chip" hidden><span class="bb-coin" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 4.4v11.4" stroke-width="2.3" stroke-linecap="round" fill="none"/><path d="M8.3 8.4h3.4M8.3 12.2h3.4" stroke-width="1.2" stroke-linecap="round" fill="none"/><path d="M10.7 8.1c1.1-2.4 3-3.5 4.9-3.3-.5 2.1-2.3 3.2-4.9 3.3zM9.3 11.9c-1-2-2.7-3-4.4-2.8.4 1.8 1.9 2.8 4.4 2.8z" stroke-width="0"/></svg></span><b id="bb-chip-n">0</b></button>
+      </div>
+      <div class="scroll hide-scrollbar">
+        <div class="content-pad" style="padding-bottom:96px;">
+          <div id="event-banner" hidden></div>
+          <div id="season-banner" hidden></div>
+          <div class="searchbar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+            <input type="text" id="search-recipes" placeholder="Search recipes">
+            <button class="search-sort" id="btn-sort" aria-label="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h11M4 12h7M4 17h4M17 5v14M17 19l4-4M17 19l-4-4"/></svg></button>
+          </div>
+          <div class="seg-row"><div class="segmented" id="recipes-segmented">
+            <button class="active" data-seg="cookbooks">Cookbooks</button>
+            <button data-seg="all">All Recipes</button>
+          </div><button class="iconbtn info-btn" data-info="cookbooks" id="cookbooks-info" aria-label="Why cookbooks?"></button></div>
+          <div class="chiprow hide-scrollbar" id="tag-filter-row"></div>
+          <div id="recipes-panel-cookbooks">
+            <div class="grid2" id="cookbooks-grid"></div>
+          </div>
+          <div id="recipes-panel-all" style="display:none;">
+            <div class="grid2" id="allrecipes-grid"></div>
+          </div>
+        </div>
+      </div>
+      <button class="fab" id="fab-add-recipe" aria-label="Add recipe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </section>
+
+    <!-- MEAL PLAN TAB -->
+    <section class="tab-screen" id="tab-mealplan">
+      <div class="appbar">
+        <button class="avatar-btn" id="btn-avatar-mealplan" aria-label="Account"></button>
+        <div style="flex:1;min-width:0;">
+          <h1 class="appbar-title" style="font-size:19px;">Meal Plan</h1>
+          <div class="appbar-sub" id="mealplan-range"></div>
+        </div>
+        <button class="iconbtn" id="btn-mealplan-more" aria-label="Plan shortcuts">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
+        <button class="iconbtn" id="btn-mealplan-groceries" aria-label="Send to groceries">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 2H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>
+        </button>
+      </div>
+      <div class="scroll hide-scrollbar">
+        <div class="content-pad" style="padding-bottom:40px;">
+          <div class="week-strip hide-scrollbar" id="week-strip"></div>
+          <div id="mealplan-day-content"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GROCERIES TAB -->
+    <section class="tab-screen" id="tab-groceries">
+      <div class="appbar">
+        <button class="avatar-btn" id="btn-avatar-groceries" aria-label="Account"></button>
+        <div style="flex:1;min-width:0;">
+          <h1 class="appbar-title" style="font-size:19px;">Groceries</h1>
+          <div class="appbar-sub" id="groceries-count">0 items</div>
+        </div>
+        <button class="iconbtn" id="btn-groceries-share" aria-label="Share the list">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-3.9M8.6 13.5l6.8 3.9"/></svg>
+        </button>
+        <button class="iconbtn" id="btn-groceries-clear" aria-label="Clear checked">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0-1 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 6"/></svg>
+        </button>
+      </div>
+      <div class="scroll hide-scrollbar">
+        <div class="content-pad" style="padding-bottom:110px;" id="groceries-content"></div>
+      </div>
+      <button class="fab" id="fab-add-grocery" aria-label="Add items">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </section>
+
+    <!-- FRIENDS TAB -->
+    <section class="tab-screen" id="tab-friends">
+      <div class="appbar">
+        <button class="avatar-btn" id="btn-avatar-friends" aria-label="Account"></button>
+        <h1 class="appbar-title">Friends</h1>
+        <button class="iconbtn hdr-btn" id="btn-activity" aria-label="Activity" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2H4.4z"/><path d="M10 21.2a2.2 2.2 0 0 0 4 0"/></svg><i class="hdr-count" hidden></i></button>
+      </div>
+      <div class="scroll hide-scrollbar">
+        <div class="content-pad" style="padding-bottom:40px;" id="friends-content"></div>
+      </div>
+    </section>
+
+    <!-- DISCOVER TAB -->
+    <section class="tab-screen" id="tab-discover">
+      <div class="appbar">
+        <button class="avatar-btn" id="btn-avatar-discover" aria-label="Account"></button>
+        <h1 class="appbar-title">Discover</h1>
+        <button class="iconbtn info-btn" data-info="discover" aria-label="What Discover is for"></button>
+      </div>
+      <div class="scroll hide-scrollbar">
+        <div class="content-pad" style="padding-bottom:40px;" id="discover-content"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <button class="timer-pill" id="timer-pill" hidden></button>
+  <div class="update-bar" id="update-bar" hidden></div>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <nav class="bottomnav" id="bottomnav">
+    <button class="navbtn active" data-tab="recipes">
+      <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+      <span>Recipes</span>
+    </button>
+    <button class="navbtn" data-tab="mealplan">
+      <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span>
+      <span>Meal Plan</span>
+    </button>
+    <button class="navbtn" data-tab="groceries">
+      <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6L5 2H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg></span>
+      <span>Groceries</span>
+    </button>
+    <button class="navbtn" data-tab="friends">
+      <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.6-5 6.5-5s5.5 1.4 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c2.4.2 4.2 1.6 5 4.3"/></svg><b class="nav-count" id="nav-friends-count" hidden></b></span>
+      <span>Friends</span>
+    </button>
+    <button class="navbtn" data-tab="discover">
+      <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>
+      <span>Discover</span>
+    </button>
+  </nav>
+
+  <!-- ============ SLIDE PANELS ============ -->
+
+  <div class="panel-layer" id="panel-cookbook">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1 id="cookbook-panel-title">Cookbook</h1>
+      <div class="side right"><button class="iconbtn" id="btn-cookbook-select"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="cookbook-panel-content"></div></div>
+    <div class="selectbar" id="cookbook-selectbar" style="display:none;">
+      <button class="btn btn-outline btn-sm" id="cb-select-toggleall">Select all</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-danger btn-sm" id="cb-select-remove">Remove</button>
+    </div>
+  </div>
+
+  <div class="panel-layer" id="panel-recipe-detail">
+    <div class="scroll hide-scrollbar" id="rd-scroll"></div>
+  </div>
+
+  <div class="panel-layer" id="panel-recipe-edit">
+    <div class="panel-header">
+      <div class="side"><button class="btn-text" data-cancel-edit>Cancel</button></div>
+      <h1 id="edit-panel-title">Edit recipe</h1>
+      <div class="side right"><button class="btn-text" id="btn-save-recipe">Save</button></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="edit-panel-content" style="padding-bottom:60px;"></div></div>
+  </div>
+
+  <div class="panel-layer side-left" id="panel-account">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>My account</h1>
+      <div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="account-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-editprofile">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Edit profile</h1>
+      <div class="side right"><button class="btn-text" id="btn-save-profile">Done</button></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="editprofile-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-voice">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Cooking voice</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="voice-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-preferences">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Preferences</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="preferences-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-ai">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>AI tidy-up</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="ai-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-level">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Profile level</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="level-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-google">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Google account</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="google-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-links">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Social sign-ins</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="links-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-tags">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Manage tags</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="tags-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-cookbooks-manage">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Cookbooks</h1>
+      <div class="side right"><button class="iconbtn" id="btn-add-cookbook-manage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="cookbooks-manage-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-data">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Backup &amp; data</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="data-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-help">
+    <div class="panel-header">
+      <div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+      <h1>Help &amp; about</h1><div class="side right"></div>
+    </div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="help-content"></div></div>
+  </div>
+
+  <!-- ============ MODALS ============ -->
+
+  <!-- Add recipe sheet -->
+  <div class="overlay" id="modal-add">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Add a recipe</h3><button class="iconbtn" data-close="modal-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="list-row" id="opt-add-manual">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+          <div class="txt"><div class="t1">Write it myself</div><div class="t2">Add title, ingredients &amp; steps by hand</div></div>
+          <div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <div class="list-row" id="opt-add-link">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></svg></div>
+          <div class="txt"><div class="t1">Recipe from a link</div><div class="t2"><span class="app-only">Recipe sites, YouTube, TikTok, Instagram, Facebook, Xiaohongshu</span><span class="web-only">Recipe sites and YouTube (sign in first)</span></div></div>
+          <div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <div class="list-row" id="opt-add-paste">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/></svg></div>
+          <div class="txt"><div class="t1">Paste recipe text</div><div class="t2">Drop in text copied from anywhere</div></div>
+          <div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <div class="list-row" id="opt-add-photo">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2.5h5L16 6"/><circle cx="12" cy="13" r="3.3"/></svg></div>
+          <div class="txt"><div class="t1">Photo of a recipe</div><div class="t2">Snap a cookbook page or photo</div></div>
+          <div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <input type="file" accept="image/*" id="file-add-photo" class="visually-hidden">
+      </div>
+    </div>
+  </div>
+
+  <!-- Recipe from a link -->
+  <div class="overlay" id="modal-link">
+    <div class="sheet" style="max-height:92vh;">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Recipe from a link</h3><button class="iconbtn" data-close="modal-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="field" style="margin-bottom:8px;">
+          <label>Link</label>
+          <input type="url" id="link-url" placeholder="Recipe page, video, reel or post" autocapitalize="off" spellcheck="false">
+          <div class="hint">Recipe websites come in exactly.</div>
+          <div class="link-note"><b>Videos and posts:</b> only the written description or caption is read (on YouTube, also the creator’s own comments). A recipe that’s only said or shown in the video can’t be imported.</div>
+        </div>
+        <div class="ai-status" id="link-status" role="status"></div>
+      </div>
+      <div class="sheet-foot btn-row"><button class="btn btn-outline" id="btn-link-browser" hidden>Open the post</button><button class="btn btn-primary" id="btn-link-import">Import</button></div>
+    </div>
+  </div>
+
+  <!-- Paste text modal -->
+  <div class="overlay" id="modal-paste">
+    <div class="sheet" style="max-height:92vh;">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Recipe text</h3><button class="iconbtn" data-close="modal-paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="field" style="margin-bottom:8px;">
+          <label>Recipe title</label>
+          <input type="text" id="paste-title" placeholder="Optional">
+        </div>
+        <div class="field">
+          <label>Ingredients &amp; steps</label>
+          <textarea id="paste-text" rows="10" placeholder="Paste ingredients and instructions here, one per line."></textarea>
+          <div class="hint" id="paste-hint">Continue splits ingredients from steps by itself (a line that just says "Instructions" helps). <span class="ai-only">Tidy up cleans messy or photographed text into a recipe.</span></div>
+        </div>
+        <div class="ai-status" id="paste-status" role="status"></div>
+      </div>
+      <div class="sheet-foot btn-row"><button class="btn btn-outline" id="btn-paste-continue">Continue</button><button class="btn btn-primary ai-only" id="btn-paste-tidy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>Tidy up</button></div>
+    </div>
+  </div>
+
+  <!-- New cookbook dialog -->
+  <div class="overlay center" id="modal-newcookbook">
+    <div class="dialog">
+      <h3>New cookbook</h3>
+      <div class="body">
+        <div class="field" style="margin-bottom:6px;">
+          <input type="text" id="newcookbook-title" placeholder="e.g. Weeknight Dinners" maxlength="60">
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-ghost" data-close="modal-newcookbook">Cancel</button>
+        <button class="btn btn-primary" id="btn-create-cookbook">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add to cookbook(s) sheet -->
+  <div class="overlay" id="modal-addtocookbook">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Add to cookbooks</h3><button class="iconbtn info-btn" data-info="cookbooks" aria-label="Why cookbooks?"></button><button class="iconbtn" data-close="modal-addtocookbook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body" id="addtocookbook-list"></div>
+      <div class="sheet-foot"><button class="btn btn-primary" id="btn-newcookbook-inline">+ New cookbook</button></div>
+    </div>
+  </div>
+
+  <!-- Select tags sheet -->
+  <div class="overlay" id="modal-selecttags">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Select tags</h3><button class="iconbtn" data-close="modal-selecttags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="searchbar" style="margin-bottom:14px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+          <input type="text" id="tag-search-create" placeholder="Search or create a tag">
+        </div>
+        <div class="chiprow hide-scrollbar" style="flex-wrap:wrap;overflow:visible;" id="selecttags-list"></div>
+      </div>
+      <div class="sheet-foot"><button class="btn btn-primary" data-close="modal-selecttags">Apply</button></div>
+    </div>
+  </div>
+
+  <!-- Add to meal plan sheet -->
+  <div class="overlay" id="modal-addmealplan">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Add to meal plan</h3><button class="iconbtn" data-close="modal-addmealplan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="mealplan-date-input">
+        </div>
+        <div class="field">
+          <label>Meal type</label>
+          <div class="grid2" id="mealplan-type-grid" style="gap:8px;">
+            <button class="btn btn-outline" data-meal="breakfast">Breakfast</button>
+            <button class="btn btn-outline" data-meal="lunch">Lunch</button>
+            <button class="btn btn-outline" data-meal="dinner">Dinner</button>
+            <button class="btn btn-outline" data-meal="snack">Snack</button>
+          </div>
+        </div>
+        <div id="mealplan-recipe-picker"></div>
+      </div>
+      <div class="sheet-foot"><button class="btn btn-primary" id="btn-mealplan-continue" disabled>Continue</button></div>
+    </div>
+  </div>
+
+  <!-- Add groceries sheet -->
+  <div class="overlay" id="modal-addgroceries">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3 id="addgroceries-title">Add to groceries</h3><button class="iconbtn" data-close="modal-addgroceries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <div class="field">
+          <label>Items</label>
+          <textarea id="groceries-paste" rows="8" placeholder="Type or paste multiple ingredients — one per line"></textarea>
+        </div>
+      </div>
+      <div class="sheet-foot fg-foot"><button class="btn btn-outline" id="btn-groceries-recipe">From a recipe</button><button class="btn btn-primary" id="btn-groceries-add">Add items</button></div>
+    </div>
+  </div>
+
+  <!-- Pick a recipe whose missing ingredients go on the grocery list (fridge.js) -->
+  <div class="overlay" id="modal-fridgepick">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>From a recipe</h3><button class="iconbtn" data-close="modal-fridgepick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body">
+        <p class="panel-intro" id="fg-pick-intro" style="margin-top:0;"></p>
+        <div class="searchbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg><input type="text" id="fg-pick-q" placeholder="Search your recipes" autocomplete="off"></div>
+        <div id="fg-pick-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="modal-stickers">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h3>Stickers</h3><button class="iconbtn" data-close="modal-stickers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="sheet-body"><div id="stk-list"></div></div>
+    </div>
+  </div>
+
+  <!-- Time picker dialog -->
+  <div class="overlay center" id="modal-timepicker">
+    <div class="dialog">
+      <h3 id="timepicker-title">Prep time</h3>
+      <div class="timepick">
+        <div class="box"><input type="number" min="0" max="99" id="timepicker-h" value="0"><div class="lab">Hours</div></div>
+        <div class="colon">:</div>
+        <div class="box"><input type="number" min="0" max="59" id="timepicker-m" value="0"><div class="lab">Minutes</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-close="modal-timepicker">Cancel</button>
+        <button class="btn btn-primary" id="btn-timepicker-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Servings / convert dialog -->
+  <div class="overlay center" id="modal-servings">
+    <div class="dialog">
+      <h3>Servings</h3>
+      <p>Scale every ingredient amount to a new serving count.</p>
+      <div style="display:flex;justify-content:center;margin-bottom:16px;">
+        <div class="stepper">
+          <button id="servings-minus">−</button>
+          <span class="num" id="servings-num">4</span>
+          <button id="servings-plus">+</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-close="modal-servings">Cancel</button>
+        <button class="btn btn-primary" id="btn-servings-apply">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic confirm dialog -->
+  <!-- Daily gift (bambits.js) -->
+  <div class="overlay center" id="modal-gift">
+    <div class="dialog gift-dialog" id="gift-content"></div>
+  </div>
+
+  <!-- Achievements (achievements.js): an unlock, and a badge's details -->
+  <div class="overlay center" id="modal-unlock">
+    <div class="dialog gift-dialog ach-pop" id="unlock-content"></div>
+  </div>
+  <div class="overlay center" id="modal-ach">
+    <div class="dialog ach-detail" id="achd-content"></div>
+  </div>
+  <!-- Events and codes (events.js) -->
+  <div class="overlay center" id="modal-event">
+    <div class="dialog gift-dialog ev-sheet" id="event-sheet"></div>
+  </div>
+  <!-- Mail (mail.js): one message; Owner tools (admin.js): choosing an item or a person -->
+  <div class="overlay center" id="modal-mail">
+    <div class="dialog gift-dialog ev-sheet ml-sheet" id="mail-sheet"></div>
+  </div>
+  <div class="overlay" id="modal-pick">
+    <div class="sheet pk-sheet" id="pick-sheet"></div>
+  </div>
+  <div class="overlay center" id="modal-code">
+    <div class="dialog gift-dialog ev-sheet" id="code-sheet"></div>
+  </div>
+  <!-- Shop (shop.js): an item, buying it -->
+  <div class="overlay center" id="modal-shop">
+    <div class="dialog gift-dialog sh-sheet" id="shop-sheet"></div>
+  </div>
+  <!-- Wardrobe (cosmetics.js): a collectible's details -->
+  <div class="overlay center" id="modal-cos">
+    <div class="dialog ach-detail" id="cos-content"></div>
+  </div>
+
+  <div class="overlay center" id="modal-confirm">
+    <div class="dialog">
+      <h3 id="confirm-title">Are you sure?</h3>
+      <p id="confirm-body">This can't be undone.</p>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btn-confirm-cancel">Cancel</button>
+        <button class="btn btn-accent" id="btn-confirm-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- What's new: shown once after an update (whatsnew.js), and from Help -->
+  <div class="overlay center" id="modal-whatsnew">
+    <div class="dialog">
+      <h3 id="whatsnew-title">What's new</h3>
+      <p id="whatsnew-line"></p>
+      <ul id="whatsnew-items" class="whatsnew-items"></ul>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-whatsnew-ok">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prompt dialog (rename etc.) -->
+  <div class="overlay center" id="modal-prompt">
+    <div class="dialog">
+      <h3 id="prompt-title">Rename</h3>
+      <div class="field" style="margin-bottom:6px;"><input type="text" id="prompt-input"></div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-ghost" data-close="modal-prompt">Cancel</button>
+        <button class="btn btn-primary" id="btn-prompt-ok">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Context menu (recipe options etc.) -->
+  <div class="menu-backdrop" id="menu-backdrop" style="display:none;"></div>
+  <div class="menu" id="ctx-menu"></div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="panel-layer" id="panel-achievements">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Achievements</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="ach-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-wardrobe">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Cosmetics</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="wd-content"></div></div>
+    <div class="wd-bar" id="wd-bar" hidden></div>
+  </div>
+
+  <div class="panel-layer" id="panel-shop">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Shop</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="shop-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-quests">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Daily</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="quests-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-season">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Season pass</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="season-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-mail">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Mail</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="mail-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-admin">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Owner tools</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="admin-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-bambits">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Bambits</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="bambits-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-me">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>My profile</h1><div class="side right"><button class="btn-text" id="btn-me-edit">Edit</button></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="me-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-chat">
+    <div class="panel-header chat-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><button class="chat-who" id="chat-who"><span id="chat-av"></span><h1 id="chat-title"></h1></button><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar" id="chat-scroll"><div class="content-pad" id="chat-content"></div></div>
+    <div class="chat-compose">
+      <button class="iconbtn" id="chat-recipe" aria-label="Send a recipe"></button>
+      <button class="iconbtn" id="chat-sticker" aria-label="Send a sticker"></button>
+      <textarea id="chat-input" rows="1" maxlength="300" placeholder="Message"></textarea>
+      <button class="chat-send" id="chat-send" aria-label="Send" disabled></button>
+    </div>
+    <div class="chat-count" id="chat-count"></div>
+  </div>
+
+  <div class="panel-layer" id="panel-friend">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Profile</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="friend-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-shared">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Shared recipe</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div id="shared-content"></div></div>
+    <div class="shared-bar"><button class="btn btn-primary" id="shared-save">Save to my recipes</button></div>
+  </div>
+
+  <div class="panel-layer gr-panel" id="panel-group">
+    <div class="panel-header chat-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><button class="chat-who gr-head" id="group-who"><span id="group-ic"></span><span class="gr-titles"><h1 id="group-title"></h1><span id="group-sub"></span></span></button><div class="side right"><button class="iconbtn" id="group-info" aria-label="People and settings"></button></div></div>
+    <div class="gr-tabs"><div class="segmented" id="group-seg"><button data-view="chat" class="active">Chat</button><button data-view="recipes">Recipes</button></div></div>
+    <div class="scroll hide-scrollbar" id="group-scroll"><div class="content-pad" id="group-content"></div></div>
+    <div class="chat-compose">
+      <button class="iconbtn" id="group-recipe" aria-label="Share a recipe"></button>
+      <button class="iconbtn" id="group-sticker" aria-label="Send a sticker"></button>
+      <textarea id="group-input" rows="1" maxlength="300" placeholder="Message the group"></textarea>
+      <button class="chat-send" id="group-send" aria-label="Send" disabled></button>
+    </div>
+    <div class="chat-count" id="group-count"></div>
+  </div>
+
+  <div class="panel-layer" id="panel-group-info">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Group</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="ginfo-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-group-edit">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1 id="gedit-title">New group</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="gedit-content"></div></div>
+    <div class="shared-bar"><button class="btn btn-primary" id="gedit-save">Create group</button></div>
+  </div>
+
+  <div class="panel-layer" id="panel-group-invite">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Invite friends</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="ginv-content"></div></div>
+    <div class="shared-bar"><button class="btn btn-primary" id="ginv-send">Send invites</button></div>
+  </div>
+
+  <div class="panel-layer" id="panel-post">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Post</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar" id="post-scroll"><div class="content-pad" id="post-content"></div></div>
+    <div class="chat-compose">
+      <textarea id="fd-c-input" rows="1" maxlength="300" placeholder="Write a comment"></textarea>
+      <button class="chat-send" id="fd-c-send" aria-label="Send comment" disabled></button>
+    </div>
+    <div class="chat-count" id="fd-c-count"></div>
+  </div>
+
+  <div class="panel-layer" id="panel-post-new">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1 id="post-new-title">New post</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="post-new-content"></div></div>
+    <div class="shared-bar"><button class="btn btn-primary" id="post-new-send" disabled>Post</button></div>
+    <div class="fdn-busy" id="post-new-busy" aria-live="polite"><div class="fdn-busy-card"><div class="fdn-busy-ic"><span class="fdn-steam"><i></i><i></i><i></i></span>🍜</div>
+      <div class="fdn-busy-t" id="post-new-step">Posting…</div><div class="fdn-bar"><i id="post-new-bar"></i></div></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-activity">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Activity</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="activity-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-fd-sheet">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1 id="fd-sheet-title">Reactions</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="fd-sheet-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-pick-recipe">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1 id="pick-title">Send a recipe</h1><div class="side right"></div></div>
+    <div class="content-pad" style="padding-bottom:0;"><div class="searchbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg><input type="text" id="pick-search" placeholder="Search your recipes" autocomplete="off"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="pick-content"></div></div>
+  </div>
+
+  <div class="panel-layer" id="panel-send-to">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button></div><h1>Send to a friend</h1><div class="side right"></div></div>
+    <div class="scroll hide-scrollbar"><div class="content-pad" id="sendto-content"></div></div>
+  </div>
+
+  <div class="panel-layer cook-mode" id="panel-cook">
+    <div class="panel-header"><div class="side"><button class="iconbtn" data-back aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><h1 id="cook-title"></h1><div class="side right"><button class="iconbtn cook-voice" id="cook-voice" hidden aria-label="Hands-free: control by voice"></button></div></div>
+    <div class="cook-progress"><i id="cook-bar"></i></div>
+    <div class="cook-voice-bar" id="cook-voice-bar" hidden></div>
+    <div class="cook-count" id="cook-count"></div>
+    <div class="scroll hide-scrollbar" id="cook-scroll"><div class="cook-step" id="cook-step"></div><div class="cook-ings" id="cook-ings" hidden></div></div>
+    <div class="cook-timers" id="cook-timers"></div>
+    <div class="cook-nav">
+      <button class="btn btn-outline" id="cook-prev">Back</button>
+      <button class="cook-ing-btn" id="cook-ing-btn"></button>
+      <button class="btn btn-primary" id="cook-next">Next</button>
+    </div>
+  </div>
+
+  <div class="overlay viewer" id="photo-viewer">
+    <div class="pv-stage" id="pv-stage"><div class="pv-track" id="pv-track"></div></div>
+    <div class="pv-top"><button class="iconbtn" id="pv-close" aria-label="Close"></button><span id="pv-count"></span></div>
+    <div class="pv-bottom" id="pv-actions"></div>
+  </div>
+  <input type="file" accept="image/*" id="file-hero-upload" class="visually-hidden">
+  <input type="file" accept="image/*" multiple id="file-gallery-add" class="visually-hidden">
+  <input type="file" accept="image/*" multiple id="file-feed-photos" class="visually-hidden">
+  <input type="file" accept="image/*" id="file-avatar-upload" class="visually-hidden">
+  <input type="file" accept="application/json" id="file-import-backup" class="visually-hidden">
+
+</div>
+
+<script src="js/native.js?v=1.6.13"></script>
+<script src="js/fx.js?v=1.6.13"></script>
+<script src="js/store.js?v=1.6.13"></script>
+<script src="js/levels.js?v=1.6.13"></script>
+<script src="js/ai.js?v=1.6.13"></script>
+<script src="js/ocr.js?v=1.6.13"></script>
+<script src="js/nutrition.js?v=1.6.13"></script>
+<script src="js/importer.js?v=1.6.13"></script>
+<script src="js/recipetext.js?v=1.6.13"></script>
+<script src="js/cloud.js?v=1.6.13"></script>
+<script src="js/app.js?v=1.6.13"></script>
+<script src="js/photos.js?v=1.6.13"></script>
+<script src="js/friends.js?v=1.6.13"></script>
+<script src="js/groups.js?v=1.6.13"></script>
+<script src="js/feed.js?v=1.6.13"></script>
+<script src="js/bambits.js?v=1.6.13"></script>
+<script src="js/achievements.js?v=1.6.13"></script>
+<script src="js/cosmetics.js?v=1.6.13"></script>
+<script src="js/shop.js?v=1.6.13"></script>
+<script src="js/quests.js?v=1.6.13"></script>
+<script src="js/events.js?v=1.6.13"></script>
+<script src="js/season.js?v=1.6.13"></script>
+<script src="js/mail.js?v=1.6.13"></script>
+<script src="js/admin.js?v=1.6.13"></script>
+<script src="js/updates.js?v=1.6.13"></script>
+<script src="js/whatsnew.js?v=1.6.13"></script>
+<script src="js/handsfree.js?v=1.6.13"></script>
+<script src="js/cook.js?v=1.6.13"></script>
+<script src="js/kitchen.js?v=1.6.13"></script>
+<script src="js/fridge.js?v=1.6.13"></script>
+</body>
+</html>
