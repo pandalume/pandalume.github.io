@@ -1,8 +1,16 @@
 <h2>Bucks Book</h2>
+<h3>In short</h3>
+<ul>
+<li><b>Your records belong to you.</b> Your shifts, pay, accounts, balances and transactions are kept on your device.</li>
+<li><b>We don't collect them.</b> Pandalume Studio doesn't read, track, analyse, sell or share what you enter. There are no ads and no analytics in Bucks Book.</li>
+<li><b>Google sign-in is optional and only for sync.</b> If you sign in, a private copy of your records is kept in the cloud, locked to your sign-in, only so your devices stay the same and you can restore after a reinstall. We don't look at it, use it or share it, and you can delete it at any time.</li>
+<li><b>Photos aren't kept.</b> Receipt and payslip photos are read into text on your phone and deleted straight away. They are never uploaded.</li>
+</ul>
+<h3>The details</h3>
 <ul>
 <li><b>On your phone:</b> your shift calendar and pay settings, and your money records: accounts and balances, transactions (amount, date, category, place, notes and any tax-relief tag), budgets, savings goals, bills, loans, the place-to-category rules Bucks Book learns, and settings such as the theme, alarms and app lock. Bucks Book works fully without an account, and then nothing leaves your phone except the exchange-rate requests below.</li>
-<li><b>Sign-in and sync:</b> signing in with Google is optional. If you sign in, we receive your name, email address, profile picture and an account ID, and your shifts, pay settings and money records are stored in the cloud so you can restore them or use them on another phone. Only your account can read them. Each change you make syncs while you are signed in.</li>
-<li><b>Receipts:</b> when you scan a receipt or share a receipt photo or order screenshot to Bucks Book, the picture is read into text on your phone and is not uploaded or kept.</li>
+<li><b>Sign-in and sync:</b> signing in with Google is optional. If you sign in, we receive your name, email address, profile picture and an account ID, and your shifts, pay settings and money records are stored in the cloud so you can restore them or use them on another phone. The cloud copy is locked to your sign-in, and it is used only for this: we don't look at it, use it for anything else or share it. Each change you make syncs while you are signed in.</li>
+<li><b>Receipts and payslips:</b> when you scan a receipt or payslip, or share a receipt photo or order screenshot to Bucks Book, the picture is read into text on your phone, then deleted. It is never uploaded.</li>
 <li><b>Bank statements:</b> CSV files and statement text you import are read on your phone. Only the transactions you choose to add are saved.</li>
 <li><b>Exchange rates:</b> if you use another currency, Bucks Book asks the Frankfurter exchange-rate service for that currency's rate, at most twice a day while the app is open. Only the currency codes are sent, never amounts or anything about you.</li>
 <li><b>Reminders and alarms:</b> bill reminders and shift alarms are scheduled on your phone. Nothing is sent for them.</li>
@@ -15,7 +23,7 @@
 <ul>
 <li><b>Google:</b> sign-in.</li>
 <li><b>Google Firebase</b> (Cloud Firestore, servers in Singapore): accounts and the synced copy of your shifts and money records.</li>
-<li><b>Google ML Kit</b> (built into the app, runs on your phone): reading receipt photos.</li>
+<li><b>Google ML Kit</b> (built into the app, runs on your phone): reading receipt and payslip photos.</li>
 <li><b>Frankfurter</b> (frankfurter.app): exchange rates, as described above.</li>
 <li><b>Zenith Gen Orbit</b> (Supabase, servers in Singapore): the update check, as described above.</li>
 <li><b>GitHub:</b> hosts the update files.</li>
