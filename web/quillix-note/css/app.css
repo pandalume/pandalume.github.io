@@ -634,7 +634,21 @@ body.side-open #sideBack{animation:bkIn .3s ease-out}
 /* touch screens: the small side-panel controls and the search filter chips get finger-sized targets (36 px); keyboard
    shortcut hints are hidden where there is no keyboard to press them on */
 @media(pointer:coarse) and (hover:none){.kbd-hint{display:none}}
+@media(pointer:coarse){button.pinfo{min-height:36px}}
 @media(pointer:coarse){.sec{padding-top:8px;padding-bottom:0}.seclink{min-height:36px}.sec .tb.sm{min-width:36px;height:36px}.fchips .chip{min-height:36px;padding-top:7px;padding-bottom:7px}}
+/* Getting around (js/nav.js): go to top / bottom in a note, Top on the notes list, the page number opens All pages.
+   They fade and slide with opacity and transform only, and never take taps while hidden. */
+.jump{position:absolute;right:var(--jb-right,14px);bottom:var(--jb-bottom,64px);z-index:6;display:flex;flex-direction:column;gap:8px;opacity:0;transform:translateY(8px) scale(.94);pointer-events:none;transition:opacity .18s ease-out,transform .24s cubic-bezier(.2,.9,.25,1)}
+.jump.on{opacity:1;transform:none;pointer-events:auto}
+.jump-b{width:42px;height:42px;padding:0;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.25,1)}
+.jump-b svg{display:block}.jump-b.gone{display:none}
+.jump-b:active{transform:scale(.92);transition-duration:.08s}
+.jump-pill{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 16px 0 13px;border-radius:19px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:600;font-size:14px;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .18s ease-out,transform .24s cubic-bezier(.2,.9,.25,1)}
+.jump-pill svg{display:block;flex:none}.jump-pill span{display:block;line-height:1}
+.jump-pill.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.jump-pill.on:active{transform:translate(-50%,0) scale(.95);transition-duration:.08s}
+button.pinfo{border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:6px 4px;border-radius:8px;cursor:pointer}
+@media(hover:hover){button.pinfo:hover,.jump-b:hover,.jump-pill:hover{background:var(--surface2)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* drag to reorder */
 .drow.dragging{position:relative;z-index:3;background:var(--surface2);border-radius:14px;box-shadow:var(--panel-shadow);will-change:transform}

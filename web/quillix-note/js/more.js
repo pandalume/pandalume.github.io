@@ -70,7 +70,11 @@ const More = {
         const doc = await DB.getDoc(n.id); if (!doc || !doc.pages || !doc.pages[0] || doc.cipher) continue;
         const c = await Render.pageCanvas(doc.pages[0], { scale: 0.45, text: true, textColor: doc.textColor, opts: doc.opts, live: true });
         if (run !== this._rtRun) return;
-        const cur = App.byId.get(n.id) || n; cur.thumb = c.toDataURL('image/jpeg', 0.6); cur.thumbLook = look;
+        // re-read the stored note right before saving: never bring back a deleted note, never put a readable picture on
+        // a note locked meanwhile, and leave notes that changed or were opened while drawing (their own save redraws them)
+        const cur = await DB.getNote(n.id);
+        if (!cur || cur.locked || cur.cover || cur.modified !== n.modified || (Editor.note && Editor.note.id === n.id)) continue;
+        cur.thumb = c.toDataURL('image/jpeg', 0.6); cur.thumbLook = look;
         await DB.putNote(cur); App.noteSaved(cur);
         if (++since >= 6) { since = 0; if (!Editor.note) App.renderList(); }
       } catch (e) { /* a picture is optional */ }

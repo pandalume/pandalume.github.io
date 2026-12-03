@@ -20,7 +20,7 @@ const App = {
     Editor.autoMath = this.prefs.autoMath !== false;
     this.applyTheme(); Templates.setAppDefault(this.prefs.textColor);
     for (const id of await DB.purgeTrash(30)) Sync.pushDelete(id);
-    this.bind(); await this.refresh();
+    this.bind(); Nav.init(); await this.refresh();
     Boot.after(() => { More.migrate().then(() => this.refresh()).catch(() => { }); More.upgradeIndex(); });   // note indexing waits for the startup screen
     this.view = this.prefs.lastView || 'all';
     this.renderSide(); this.renderList(); Boot.ready();   // the list is drawn: the startup screen can go
@@ -421,6 +421,7 @@ const App = {
     else if (!n.locked) More.indexLater(n.id);
     this.$('home').classList.remove('hidden'); document.title = 'Quillix Note';
     await this.refresh();
+    if (!empty) More.refreshThumbs();   // a note left open through a theme change catches up its picture (does nothing otherwise)
     if (Sync.configured() && Sync.signedIn() && Date.now() - ((Sync.info() || {}).lastSync || 0) > 60000) this.sync(true);
   },
   editorEmpty() { const d = Editor.doc; return !!d && !Editor.$title.value.trim() && !Editor.hasText() && !Editor.hasInk() && d.pages.length === 1 && !d.pages[0].bg && !d.recordings.length; },

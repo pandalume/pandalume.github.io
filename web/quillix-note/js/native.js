@@ -2,6 +2,9 @@
    it stores under (database, saved settings, caches) starts with its id. QX_WEB is only set by the web build. */
 window.QX = { web: !!window.QX_WEB, key: function (k) { return (window.QX_WEB ? 'quillix-note:' : '') + k; } };
 
+/* if the startup screen's script could not load, the app still starts: deferred work simply runs straight away */
+if (!window.Boot) { var bt = document.getElementById('boot'); if (bt) bt.remove(); window.Boot = { done: true, q: [], after: function (fn) { setTimeout(fn, 0); }, ready: function () { }, finish: function () { } }; }
+
 /* Android (Capacitor) bridge: exposes the QuillixNative plugin as window.QuillixNative, the same interface Electron's preload provides.
    Does nothing in a normal browser or in the Windows app. */
 (function () {

@@ -48,6 +48,7 @@
     "04.png",
     "05.png",
     "06.png",
+    "07.png",
     {
       "file": "win-01.png",
       "wide": true
@@ -58,6 +59,10 @@
     },
     {
       "file": "win-03.png",
+      "wide": true
+    },
+    {
+      "file": "win-04.png",
       "wide": true
     }
   ],
@@ -104,6 +109,67 @@
     ]
   },
   "releases": [
+    {
+      "version": "1.5.6",
+      "code": 18,
+      "date": "2026-12-04",
+      "status": "live",
+      "notes": "Easier ways to get around your notes, and handwriting that lines up on every device.",
+      "changes": [
+        "In a long note, go to top and go to bottom buttons appear once you scroll in, then fade away",
+        "Long notes open where you left off",
+        "A Top button takes you back up a long list of notes",
+        "Tap the page number to see all pages and jump to any of them",
+        "On computers, Home and End jump to the top or bottom of a note",
+        "Handwriting now lines up with typed text and ruled lines on both phones and computers",
+        "Fixed a rare case where a note deleted at the wrong moment could come back"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.jon.quillixnote.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Quillix-Note-Android-1.5.6.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.6/Quillix-Note-Android-1.5.6.apk",
+          "size": 24360470,
+          "sha256": "bdc3dce8f23279d7f88b06fc4bafefae76dad9403f11f5996dba04dd0e499611"
+        },
+        {
+          "kind": "portable",
+          "name": "Quillix-Note-Portable-1.5.6.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.6/Quillix-Note-Portable-1.5.6.exe",
+          "size": 118476964,
+          "sha256": "533f4e64177b696a723aace800d2d9a0b250f002dde6f5afd0150d28c07d22ff"
+        },
+        {
+          "kind": "setup",
+          "name": "Quillix-Note-Setup-1.5.6.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.6/Quillix-Note-Setup-1.5.6.exe",
+          "size": 118803163,
+          "sha256": "310968aeb053bdbd71723d012971b1646225c4ce0dac41059801bba7da019523"
+        },
+        {
+          "kind": "web",
+          "name": "quillix-note-web-1.5.6",
+          "url": "https://pandalume.github.io/web/quillix-note/",
+          "size": 14782796,
+          "sha256": "771628cdc424706191f2332a8d0089e808970f3e46a434380ad54973de296fd4"
+        }
+      ]
+    },
     {
       "version": "1.5.5",
       "code": 17,

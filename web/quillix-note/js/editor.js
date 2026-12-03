@@ -375,10 +375,10 @@ const Editor = {
     const sc = this.$scroll, r = sc.getBoundingClientRect(), sl = sc.scrollLeft, st = sc.scrollTop;
     let a = document.elementFromPoint(r.left + r.width / 2, r.top + 8), t = a && a.closest && a.closest('.txt');
     if (t) while (a && a.parentElement !== t) a = a.parentElement; else a = null;   // the paragraph itself survives formatting
-    const y0 = a ? a.getBoundingClientRect().top : 0;
+    const y0 = a ? a.getBoundingClientRect().top : 0, gen = this._viewGen = (this._viewGen || 0) + 1;
     try { return fn(); } finally {
       const back = () => { if (a && a.isConnected) sc.scrollTop += a.getBoundingClientRect().top - y0; else sc.scrollTop = st; sc.scrollLeft = sl; };
-      back(); requestAnimationFrame(back);
+      back(); requestAnimationFrame(() => { if (this._viewGen === gen) back(); });   // a jump made meanwhile (Nav) wins over the late correction
     }
   },
   exec(cmd, val) {
@@ -789,9 +789,11 @@ const Editor = {
   },
   setMode(m) {
     if (this.reading) this.setReading(false);
+    const pen = this.mode === 'draw';
     this.mode = m; this.$ed.classList.toggle('mode-draw', m === 'draw'); this.$ed.classList.toggle('mode-text', m === 'text'); this.tableUI(); this.hideLinkPop();
     document.getElementById('modeText').classList.toggle('on', m === 'text'); document.getElementById('modeDraw').classList.toggle('on', m === 'draw');
     this.layers.forEach(l => l.enable(m === 'draw' || this.seekMode));
+    if (this.doc && pen !== (m === 'draw') && this.deskK() < 0.999 && this.doc.pages.some(p => !(p.strokes && p.strokes.length))) this.keepView(() => this.doc.pages.forEach(p => this.styleFor(p)));   // text-only pages switch between reading size and the true layout
     if (m === 'draw') { const a = document.activeElement; if (a && a.blur && a.isContentEditable) a.blur(); window.getSelection().removeAllRanges(); }
     this.hideImgBar();
   },
@@ -810,7 +812,8 @@ const Editor = {
     this.setMode(opts.mode || (this.hasInk() && !this.hasText() ? 'draw' : 'text'));
     this.fit(); this.updateHistBtns();
     this.flushText(); this.savedSig = this.sigOf(this.cleanDoc());   // baseline: saving without real changes is skipped
-    requestAnimationFrame(() => { if (this.doc === doc) for (const p of doc.pages) this.fitPage(p); });
+    Nav.hide();
+    requestAnimationFrame(() => { if (this.doc === doc) { for (const p of doc.pages) this.fitPage(p); requestAnimationFrame(() => { if (this.doc === doc) Nav.restore(note.id); }); } });   // open where you left off
     if (opts.focusTitle) this.$title.focus(); else if (this.mode === 'text' && opts.focusText !== false && !this.hasText()) { const t = this.els.get(this.doc.pages[0].id)?.txt; t && t.focus(); }
   },
   hasInk() { return this.doc.pages.some(p => p.strokes.length); },
@@ -848,22 +851,29 @@ const Editor = {
     const e = this.els.get(page.id); if (!e) return;
     e.el.className = 'page t-' + page.tpl + (page.bg ? ' has-bg' : '');
     e.el.style.setProperty('--ink', Templates.inkColor(page, this.doc && this.doc.textColor));
-    const ns = noteStyle(this.doc && this.doc.opts), k = this._kUsed = this.textScale(); e.el.style.setProperty('--fs', ns.fs + 'px'); e.el.style.setProperty('--lh', ns.lh); this.txtZoom(e, k); if (ns.ff) e.el.style.setProperty('--ff', ns.ff); else e.el.style.removeProperty('--ff');
+    const ns = noteStyle(this.doc && this.doc.opts), k = this.textScale(page); this._kUsed = this.deskK(); e.el.style.setProperty('--fs', ns.fs + 'px'); e.el.style.setProperty('--lh', ns.lh); this.txtZoom(e, k); if (ns.ff) e.el.style.setProperty('--ff', ns.ff); else e.el.style.removeProperty('--ff');
     e.pn.style.color = Templates.isDark(page) ? '#8a94a3' : '#98a2b3';
     const W = this.pw(page), s = canvasScale(Math.min(2, (window.devicePixelRatio || 1) * Math.max(1, this.zoom)), W, page.h);
     e.bg.width = Math.round(W * s); e.bg.height = Math.round(page.h * s); e.bg.style.width = W + 'px'; e.bg.style.height = page.h + 'px';
-    Templates.draw(e.bg.getContext('2d'), page, W, page.h, s, true, 1, this.textScale());
+    Templates.draw(e.bg.getContext('2d'), page, W, page.h, s, true, 1, k);
   },
   /* Computers: the page fills the window (that is 100%), and typed text keeps a natural reading size instead of growing
      with the page, so lines hold more words than on a phone. READ is how large text looks at 100% compared with its size
      (0.66: what a phone shows with the page fitted to its width). Line spacing follows the text, and ruled paper follows
      the line spacing. "Separate pages" notes keep the note's own layout, because their page breaks must match on every
-     device. */
+     device. So does any page with handwriting on it (and every page while the pen is out): ink is placed in page units,
+     so the text and ruled lines under it must sit exactly where they do on a phone, or an underline, a circled word or
+     writing on the lines would land in the wrong place on the other device. Pages of typed text only keep the reading
+     size. */
   READ: 0.66,
   desk() { const N = window.QuillixNative; return N && N.platform ? N.platform === 'windows' : !!(window.matchMedia && matchMedia('(pointer: fine)').matches && !('ontouchstart' in window)); },
   // the fitted zoom the layout was made for; only fitting and resizing the window change it
   zoomBase() { if (!this.desk()) return 1; return this._base || this.fitZoom() || 1; },
-  textScale() { return this.desk() && !this.paged() ? Math.min(1, this.READ / this.zoomBase()) : 1; },
+  deskK() { return this.desk() && !this.paged() ? Math.min(1, this.READ / this.zoomBase()) : 1; },
+  textScale(page) {
+    const k = this.deskK(); if (k >= 0.999 || !page) return k;
+    return (page.strokes && page.strokes.length) || this.mode === 'draw' ? 1 : k;
+  },
   /* the computer layout shrinks the text layer as a whole (CSS zoom), so sizes picked with the size button and pasted text
      shrink with it and lines get wider; its margins are set back to the page's own */
   txtZoom(e, k) {
@@ -1135,7 +1145,7 @@ const Editor = {
   },
   buildPageBar() {
     const bar = document.getElementById('pageBar'); const bt = (i, t, f) => h('button.tb', { title: t, 'aria-label': t, html: ico(i, 18), onclick: f });
-    bar.append(bt('back', 'Previous page', () => this.goTo(Math.max(0, this.curIndex() - 1))), (this.$pageInfo = h('span.pinfo', { id: 'pageInfo' })), h('button.tb', { title: 'Next page', 'aria-label': 'Next page', html: ico('back', 18).replace('<svg', '<svg style="transform:scaleX(-1)"'), onclick: () => this.goTo(Math.min(this.doc.pages.length - 1, this.curIndex() + 1)) }),
+    bar.append(bt('back', 'Previous page', () => this.goTo(Math.max(0, this.curIndex() - 1))), (this.$pageInfo = h('button.pinfo', { id: 'pageInfo', type: 'button', title: 'All pages', 'aria-label': 'Page number: show all pages', onclick: () => this.pagesOverview() })), h('button.tb', { title: 'Next page', 'aria-label': 'Next page', html: ico('back', 18).replace('<svg', '<svg style="transform:scaleX(-1)"'), onclick: () => this.goTo(Math.min(this.doc.pages.length - 1, this.curIndex() + 1)) }),
       bt('plus', 'Add page', () => this.addPage()), bt('layers', 'All pages', () => this.pagesOverview()), h('span.grow'),
       bt('zoomOut', 'Zoom out', () => this.zoomStep(-1)),
       // on a computer: a slider for any zoom from 35% to 350% (1% steps with the arrow keys; double-click fits the page)
@@ -1170,7 +1180,7 @@ const Editor = {
   /* fit to width, anchored at the top-left of the view (anchoring on the centre opened notes scrolled part-way down) */
   /* the default zoom: the page fits the width of the window */
   fitZoom() { return Math.max(0.35, Math.min(this.desk() ? 3.5 : 2, (this.$scroll.clientWidth - 16) / this.maxW())); },
-  fit() { const sc = this.$scroll, r = sc.getBoundingClientRect(); if (this.desk() && sc.clientWidth) { this._base = this.fitZoom(); if (this._kUsed !== this.textScale()) this.restyle(); } this.setZoom(this.fitZoom(), r.left, r.top); sc.scrollLeft = 0; },
+  fit() { const sc = this.$scroll, r = sc.getBoundingClientRect(); if (this.desk() && sc.clientWidth) { this._base = this.fitZoom(); if (this._kUsed !== this.deskK()) this.restyle(); } this.setZoom(this.fitZoom(), r.left, r.top); sc.scrollLeft = 0; },
 
   /* Zoom to z keeping the page point under (fx, fy) in place, or moving it to (tx, ty) when given (two-finger pinch + drag).
      live (during a pinch): everything is read first and then written, and the heavier work (sharp redraw of the
@@ -1386,6 +1396,7 @@ const Editor = {
   },
   async close(silent) {
     if (!this.note) return;
+    Nav.remember(); Nav.hide();
     this.hideZoomHint(); this.hideLinkPop();
     clearTimeout(this.saveT); await this.save(true);
     if (this.thumbT) { clearTimeout(this.thumbT); this.thumbT = null; await this.makeThumb(); }
