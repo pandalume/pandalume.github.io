@@ -64,7 +64,7 @@ var Feed = (function () {
     var r = p.recipe, mins = (r.prepMin || 0) + (r.cookMin || 0);
     return '<button class="fd-recipe" data-recipe="' + p.id + '"><span class="fr-thumb">' + (p.recipe_photo ? img(p.recipe_photo) : ic('recipe')) + '</span>' +
       '<span class="txt"><span class="t1">' + escapeHtml(r.title || 'Recipe') + '</span><span class="t2">' +
-      escapeHtml([(r.ingredients || []).filter(function (x) { return x.type !== 'heading'; }).length + ' ingredients', mins ? mins + ' min' : ''].filter(Boolean).join(' · ')) +
+      escapeHtml([(function (n) { return n + (n === 1 ? ' ingredient' : ' ingredients'); })((r.ingredients || []).filter(function (x) { return x.type !== 'heading'; }).length), mins ? fmtMin(mins) : ''].filter(Boolean).join(' · ')) +
       '</span></span><span class="go">View ' + ic('chevR') + '</span></button>';
   }
   /* under a post: the top three kinds of reaction and how many in all (tap: who reacted) and the comment count, then the

@@ -1536,3 +1536,13 @@ html.is-web .app-only,html:not(.is-web) .web-only{display:none;}
   font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap;vertical-align:1px;}
 .web-note{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-m);padding:12px 14px;margin-bottom:12px;}
 #cook-voice.na{opacity:.45;}
+
+/* every main tab's top bar is the same height (1.6.13): a subtitle (Meal Plan's dates, Groceries' count) or a bigger
+   button used to make some 2-3 px taller, so the screens jumped as you switched tabs */
+.tab-screen > .appbar{height:calc(60px + var(--safe-t));min-height:0;}
+/* the tabs' frame can't be scrolled by a scrollIntoView either (like #app): only each tab's own list scrolls, so its top
+   bar can't be pushed up out of line */
+.tabs{overflow:hidden;overflow:clip;}
+
+/* 1.6.14: a time button keeps the full stop after it on the same line */
+.tchip-wrap{white-space:nowrap;}

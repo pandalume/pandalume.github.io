@@ -100,6 +100,62 @@
   },
   "releases": [
     {
+      "version": "1.6.14",
+      "code": 23,
+      "date": "2026-12-07",
+      "status": "live",
+      "notes": "Fixes for Back, deleting recipes, and how times and counts are shown.",
+      "changes": [
+        "Back now closes an open menu instead of the screen behind it, and menus no longer stay on screen after you move on",
+        "Tapping a recipe twice quickly no longer makes the next Back press do nothing",
+        "Deleting a recipe from its edit screen now also takes it off your meal plan, so the day no longer shows as planned",
+        "Long cooking times show in hours, like 12h 15m, on recipe cards, shared recipes and posts",
+        "Counts read correctly for one, like 1 Cookbook and 1 ingredient",
+        "In cooking mode, a full stop after a timer stays on the same line"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.jon.bambowl.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Bambowl-1.6.14.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.14/Bambowl-1.6.14.apk",
+          "size": 16643169,
+          "sha256": "e9ea7e58a9cf16de6a21433b016187ad7ed665b9865a88d0a13836e4363cce54"
+        },
+        {
+          "kind": "portable",
+          "name": "Bambowl-Portable-1.6.14.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.14/Bambowl-Portable-1.6.14.exe",
+          "size": 122163919,
+          "sha256": "ff2d12eaf4ca1f27f3aabb160b6e73ff2350088a2afbeb3910144199ce6c0211"
+        },
+        {
+          "kind": "setup",
+          "name": "Bambowl-Setup-1.6.14.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/bambowl-1.6.14/Bambowl-Setup-1.6.14.exe",
+          "size": 133426334,
+          "sha256": "9ed51a8ce7cc122231088839fb99e5b5e61274624a2580c224ae735f273e14cb"
+        },
+        {
+          "kind": "web",
+          "name": "bambowl-web-1.6.14",
+          "url": "https://pandalume.github.io/web/bambowl/",
+          "size": 18913525,
+          "sha256": "2a8413576d86f462bb84e31d3ea244c55ba52e746e23bdeefaa52e5636a8e5ca"
+        }
+      ]
+    },
+    {
       "version": "1.6.13",
       "code": 22,
       "date": "2026-11-29",

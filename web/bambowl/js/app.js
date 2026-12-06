@@ -235,6 +235,16 @@ function saveStateNow(){
 }
 
 /* ---------- lookups ---------- */
+/* deletes a recipe and every place it was used: cookbooks and the meal plan (1.6.14: deleting from the editor
+   left it in the meal plan, where the day still showed as planned and counted towards the level) */
+function forgetRecipe(rid){
+  state.recipes = state.recipes.filter(function(x){ return x.id!==rid; });
+  state.cookbooks.forEach(function(c){ c.recipeIds = (c.recipeIds||[]).filter(function(id){ return id!==rid; }); });
+  Object.keys(state.mealPlan).forEach(function(d){
+    var day = state.mealPlan[d];
+    ['breakfast','lunch','dinner','snack'].forEach(function(m){ if(day[m]) day[m] = day[m].filter(function(id){ return id!==rid; }); });
+  });
+}
 function getRecipe(id){ return state.recipes.find(function(r){return r.id===id;}); }
 function getCookbook(id){ return state.cookbooks.find(function(c){return c.id===id;}); }
 function getTag(id){ return state.tags.find(function(t){return t.id===id;}); }
@@ -248,6 +258,9 @@ function cookbooksForRecipe(rid){ return state.cookbooks.filter(function(c){ ret
 var openStack = [];
 
 function pushHistoryFrame(id, hideFn){
+  // opening something that's already open (a quick double tap) moves it to the top instead of adding a second
+  // frame, which made Back seem to do nothing once (1.6.14)
+  for(var i = openStack.length - 1; i >= 0; i--) if(openStack[i].id === id) openStack.splice(i, 1);
   openStack.push({id:id, hide:hideFn});
 }
 function goBack(){
@@ -403,8 +416,14 @@ function openContextMenu(anchorEl, items){
   menu.style.top = top+'px';
   menu.style.left = left+'px';
   backdrop.style.display='block';
-  requestAnimationFrame(function(){ menu.classList.add('open'); });
+  requestAnimationFrame(function(){ if(openStack.indexOf(frame) > -1) menu.classList.add('open'); });   // not if it was closed already
+  // the menu is a frame too (1.6.14): Back closes the menu, not the screen under it, and a menu never stays
+  // floating over another screen
+  for(var k = openStack.length - 1; k >= 0; k--) if(openStack[k].id === 'ctx-menu') openStack.splice(k, 1);
+  var frame = {id:'ctx-menu', hide:function(){ closeMenu(); }};
+  openStack.push(frame);
   function closeMenu(){
+    var at = openStack.indexOf(frame); if(at > -1) openStack.splice(at, 1);
     menu.classList.remove('open');
     backdrop.style.display='none';
     backdrop.removeEventListener('click', closeMenu);
@@ -511,7 +530,7 @@ function recipeCardHtml(r, opts){
   opts = opts||{};
   var meta = [];
   var total = (r.prepMin||0)+(r.cookMin||0);
-  if(total) meta.push(total+' min');
+  if(total) meta.push(fmtMin(total));
   if(r.servings) meta.push(r.servings+' srv');
   return (
     '<div class="rcard" data-rid="'+r.id+'" data-role="recipe-card">' +
@@ -1052,14 +1071,7 @@ function wireRecipeDetailEvents(r){
       {sep:true},
       {label:'Delete recipe', icon:'trash', danger:true, onClick:function(){
         confirmDialog('Delete this recipe?', '"'+r.title+'" will be permanently deleted.', 'Delete', function(){
-          state.recipes = state.recipes.filter(function(x){return x.id!==r.id;});
-          state.cookbooks.forEach(function(c){ c.recipeIds = c.recipeIds.filter(function(id){return id!==r.id;}); });
-          Object.keys(state.mealPlan).forEach(function(d){
-            var day = state.mealPlan[d];
-            ['breakfast','lunch','dinner','snack'].forEach(function(m){
-              if(day[m]) day[m] = day[m].filter(function(id){return id!==r.id;});
-            });
-          });
+          forgetRecipe(r.id);
           saveState();
           goBack();
           renderRecipesTab();
@@ -1143,8 +1155,8 @@ function recipeToText(r){
   lines.push('');
   var meta = [];
   if(r.servings) meta.push(r.servings+' servings');
-  if(r.prepMin) meta.push('Prep '+r.prepMin+' min');
-  if(r.cookMin) meta.push('Cook '+r.cookMin+' min');
+  if(r.prepMin) meta.push('Prep '+fmtMin(r.prepMin));
+  if(r.cookMin) meta.push('Cook '+fmtMin(r.cookMin));
   if(meta.length){ lines.push(meta.join(' · ')); lines.push(''); }
   lines.push('INGREDIENTS');
   r.ingredients.forEach(function(i){ lines.push(i.type==='heading' ? '\n'+i.text.toUpperCase() : '- '+i.text); });
@@ -1179,7 +1191,7 @@ function printRecipe(r){
     'li,p{font-size:14px;line-height:1.6;} ul{padding-left:20px;} ol{padding-left:20px;}'+
     '</style></head><body>' +
     '<h1>'+escapeHtml(r.title)+'</h1>' +
-    '<div class="meta">'+escapeHtml([r.servings?r.servings+' servings':'', r.prepMin?'Prep '+r.prepMin+' min':'', r.cookMin?'Cook '+r.cookMin+' min':''].filter(Boolean).join(' · '))+'</div>' +
+    '<div class="meta">'+escapeHtml([r.servings?r.servings+' servings':'', r.prepMin?'Prep '+fmtMin(r.prepMin):'', r.cookMin?'Cook '+fmtMin(r.cookMin):''].filter(Boolean).join(' · '))+'</div>' +
     '<h2>Ingredients</h2><ul>' + r.ingredients.map(function(i){ return i.type==='heading' ? '</ul><h2>'+escapeHtml(i.text)+'</h2><ul>' : '<li>'+escapeHtml(i.text)+'</li>'; }).join('') + '</ul>' +
     '<h2>Instructions</h2><ol>' + r.instructions.map(function(i){ return i.type==='heading' ? '</ol><h2>'+escapeHtml(i.text)+'</h2><ol>' : '<li>'+escapeHtml(i.text)+'</li>'; }).join('') + '</ol>' +
     (Nutrition.has(r.nutrition) ? '<h2>Nutrition</h2><p>'+escapeHtml(Nutrition.line(r.nutrition))+'</p>' : '') +
@@ -1299,7 +1311,7 @@ function fmtMin(min){
   min = min||0;
   var h = Math.floor(min/60), m = min%60;
   if(!h) return m+' min';
-  return h+'h '+(m?m+'m':'');
+  return m ? h+'h '+m+'m' : h+'h';   // no trailing space (1.6.14)
 }
 function renderEditTagsRow(){
   var row = document.getElementById('edit-tags-row');
@@ -1349,8 +1361,7 @@ function wireEditPanelEvents(){
   var delBtn = document.getElementById('edit-delete');
   if(delBtn) delBtn.addEventListener('click', function(){
     confirmDialog('Delete this recipe?', '"'+(editDraft.title||'This recipe')+'" will be permanently deleted.', 'Delete', function(){
-      state.recipes = state.recipes.filter(function(x){return x.id!==editRecipeId;});
-      state.cookbooks.forEach(function(c){ c.recipeIds = c.recipeIds.filter(function(id){return id!==editRecipeId;}); });
+      forgetRecipe(editRecipeId);
       saveState();
       editIsNew = false; // already deleted, don't let panel-close discard logic try again
       goBack(); // close edit
@@ -2036,9 +2047,9 @@ function renderAccountPanel(){
       '<button class="btn-text" id="acct-me" style="margin-top:8px;">View my profile \u203a</button>' +
     '</div>' +
     '<div class="rd-stats" style="margin-bottom:22px;">' +
-      '<div class="stat"><div class="v">'+state.recipes.length+'</div><div class="l">Recipes</div></div>' +
+      '<div class="stat"><div class="v">'+state.recipes.length+'</div><div class="l">'+(state.recipes.length===1?'Recipe':'Recipes')+'</div></div>' +
       '<div class="stat"><div class="v">'+cooked+'</div><div class="l">Cooked</div></div>' +
-      '<div class="stat"><div class="v">'+state.cookbooks.length+'</div><div class="l">Cookbooks</div></div>' +
+      '<div class="stat"><div class="v">'+state.cookbooks.length+'</div><div class="l">'+(state.cookbooks.length===1?'Cookbook':'Cookbooks')+'</div></div>' +
     '</div>' +
     '<div class="section-row" style="margin-top:0;"><h2>Account</h2></div>' +
     rowHtml('acct-google','cloud','Google account', googleSummary()) +

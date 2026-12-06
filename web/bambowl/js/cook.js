@@ -22,8 +22,10 @@ var Cook = (function () {
     while ((m = TIME.exec(text))) {
       var sec = seconds(m[1], m[2], m[3]);
       if (sec < 5 || sec > 24 * 3600) continue;
-      out += escapeHtml(text.slice(last, m.index)) + '<button class="tchip" data-sec="' + sec + '">' + ic('clock') + escapeHtml(m[0]) + '</button>';
-      last = m.index + m[0].length;
+      // a full stop or comma right after the time stays with its button instead of wrapping onto a line of its own
+      var after = /^[.,;:!?)。，]+/.exec(text.slice(m.index + m[0].length)), tail = after ? after[0] : '';
+      out += escapeHtml(text.slice(last, m.index)) + '<span class="tchip-wrap"><button class="tchip" data-sec="' + sec + '">' + ic('clock') + escapeHtml(m[0]) + '</button>' + escapeHtml(tail) + '</span>';
+      last = m.index + m[0].length + tail.length;
     }
     return out + escapeHtml(text.slice(last));
   }
