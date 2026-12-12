@@ -7,6 +7,7 @@ colors:
   surface: "#111723"
   surface-2: "#0B0F17"
   line: "#1D2638"
+  line-2: "#233047"
   text: "#E9EDF5"
   muted: "#9CA5B8"
   primary: "#9AA2FA"
@@ -39,6 +40,10 @@ typography:
     fontFamily: Unbounded
     fontSize: 20px
     fontWeight: 600
+  headline-lg:
+    fontFamily: Unbounded
+    fontSize: 22px
+    fontWeight: 600
   title:
     fontFamily: Onest
     fontSize: 17px
@@ -63,6 +68,10 @@ typography:
     fontFamily: Onest
     fontSize: 11px
     fontWeight: 600
+  code:
+    fontFamily: Consolas
+    fontSize: 12px
+    fontWeight: 400
 rounded:
   sm: 8px
   md: 12px
@@ -80,7 +89,7 @@ rounded:
   kept them on 2026-12-12 (Shared AI Library handoff); only their shades were tuned for contrast ("Refined Orbit").
   The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear only in the logo and the orb.
 - **Type:** Unbounded (headings, app names, the wordmark), Onest (everything else). Both SIL OFL, self-hosted in
-  assets/fonts. One type ramp: 38/26 (page title, fluid between), 20, 17, 15.5 (text), 14, 13, 12, 11. One radius scale: 8, 12, 16, 20, 22 (big app icon), 30 (phone frame), 99 (pills). Paper/paper-muted are only the white QR card in Zenith Owner.
+  assets/fonts. One type ramp: 38/26 (page title, fluid between), 22 (headings on text pages), 20, 17, 15.5 (text), 14, 13, 12, 11. One radius scale: 8, 12, 16, 20, 22 (big app icon), 30 (phone frame), 99 (pills). Paper/paper-muted are only the white QR card in Zenith Owner.
 - **Imagery:** the home hero's crystal orb is a Blender render (D:\Prototype projects\Tools\zenith-orb.py), exported as
   assets/zenith-orb.webp. Icons are Lucide (ISC), drawn inline.
 - **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top

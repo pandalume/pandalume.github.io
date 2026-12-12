@@ -163,7 +163,7 @@ pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px
 
 /* prose pages */
 .prose { max-width: 720px; margin-top: 28px; }
-.prose h2 { font-size: 20px; margin-top: 32px; } .prose h3 { font-size: 17px; margin-top: 20px; }
+.prose h2 { font-size: 22px; margin-top: 36px; }   /* a clear step above the 17px sub-headings */ .prose h3 { font-size: 17px; margin-top: 20px; }
 .prose li { margin: 6px 0; }
 
 /* ---------- v2: store-style app page, updates, accessibility ---------- */
