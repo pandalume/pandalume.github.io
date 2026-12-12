@@ -87,7 +87,7 @@ ${r.icon ? `<img class="icon" src="${esc(r.icon)}" alt="" width="48" height="48"
 <div class="owner-acts">${r.group === 'Just me' ? '' : `<button type="button" class="linkish" data-act="qr" data-id="${r.id}">QR</button><button type="button" class="linkish" data-act="share" data-id="${r.id}">Share</button>`}</div></li>`;
   }
   function view(email) {
-    root.innerHTML = `<section class="owner-head"><h1>Zenith Owner</h1><p class="small muted">${esc(email)} · <button type="button" class="linkish" data-act="out">Sign out</button></p></section>
+    root.innerHTML = `<section class="owner-head"><p class="small muted">${esc(email)} · <button type="button" class="linkish" data-act="out">Sign out</button></p></section>
 <div class="owner-sites">${data.tiles.map(t => `<div class="card owner-site">
 <a class="owner-link" href="${esc(t.url)}"><b>${esc(t.name)}</b><span class="small muted">${t.id === 'family' ? 'Invite only' : 'Public site'}</span></a>
 <div class="owner-acts"><button type="button" class="linkish" data-act="qr" data-id="${t.id}">QR</button><button type="button" class="linkish" data-act="share" data-id="${t.id}">Share</button>${t.id === 'family' ? '<a class="linkish" href="/family/">Invites</a>' : ''}</div></div>`).join('')}</div>
@@ -138,7 +138,7 @@ ${rs.length ? `<ul class="owner-apps">${rs.map(row).join('')}</ul>` : '<p class=
     if (got?.session) { session = got.session; save(session); }
     const t = await token();
     if (!t) {
-      root.innerHTML = `<div class="card family-signin"><h1>Zenith Owner</h1><p>For the owner of Zenith Gen Orbit. Sign in with your owner Google account.</p>
+      root.innerHTML = `<div class="card family-signin"><h2>Sign in</h2><p>For the owner of Zenith Gen Orbit. Sign in with your owner Google account.</p>
 <button type="button" class="btn btn-iri" data-act="in">Sign in with Google</button></div>`;
       return;
     }

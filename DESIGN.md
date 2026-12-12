@@ -87,11 +87,14 @@ rounded:
 - **Colours are a deliberate brand choice, not an "AI palette".** Purple (#818CF8 buttons, #9AA2FA links) and cyan
   (#73E6D8: focus rings, data-safety icons, "for your device" highlight) on near-black come from the Zenith logo. The owner
   kept them on 2026-12-12 (Shared AI Library handoff); only their shades were tuned for contrast ("Refined Orbit").
-  The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear only in the logo and the orb.
+  The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear in the logo, the orb and the download buttons.
 - **Type:** Unbounded (headings, app names, the wordmark), Onest (everything else). Both SIL OFL, self-hosted in
   assets/fonts. One type ramp: 38/26 (page title, fluid between), 22 (headings on text pages), 20, 17, 15.5 (text), 14, 13, 12, 11. One radius scale: 8, 12, 16, 20, 22 (big app icon), 30 (phone frame), 99 (pills). Paper/paper-muted are only the white QR card in Zenith Owner.
-- **Imagery:** the home hero's crystal orb is a Blender render (D:\Prototype projects\Tools\zenith-orb.py), exported as
-  assets/zenith-orb.webp. Icons are Lucide (ISC), drawn inline.
+- **Imagery:** the Zenith orb: the ZG logo (traced from Studio Standards\Brand\zenith-gen-orbit-logo.png) in faceted
+  iridescent glass, with an orbit ring of flowing light and a gold moon that lights the logo as it passes. Rendered in
+  Blender by D:\Prototype projects\Tools\zenith-zg-orb.py as a seamless 5 s loop: assets/zenith-orb-loop.avif (animated)
+  and assets/zenith-orb.webp (its first frame, for reduced motion). Shown on the home, Family and Owner pages.
+  Icons are Lucide (ISC), drawn inline. Download buttons keep the iridescent gradient (owner's choice).
 - **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top
   bar's shadow; press feedback 160 ms. Only transform and opacity animate; nothing loops; reduced motion keeps only short
   fades. See Studio Standards §11 (Motion).

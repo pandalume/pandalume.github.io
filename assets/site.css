@@ -128,7 +128,7 @@ nav a:hover { color: var(--text); background: var(--bg2); text-decoration: none;
 .btn:active { transform: scale(.97); }
 .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
 .btn:hover { text-decoration: none; }
-.btn-iri { background: var(--button); color: var(--on-button); }
+.btn-iri { background: linear-gradient(135deg, var(--cyan), var(--purple) 50%, var(--lilac)); color: var(--on-button); }   /* the rainbow, back by request */
 .btn-iri::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, .75); opacity: 0; transition: opacity var(--t) var(--ease-out); pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { .btn-iri:hover::after { opacity: 1; } }
 .btn-ghost { border: 1px solid var(--line2); color: var(--text); background: var(--bg2); }
@@ -365,7 +365,9 @@ button.btn-iri { color: #070a0f; }
 .fam-asked-h { margin-top: 18px; }
 
 /* home hero: the Zenith orb (a still render, Tools\zenith-orb.py), drifting up a little as the page scrolls */
-.hero.has-orb { display: grid; grid-template-columns: 1fr minmax(180px, 300px); align-items: center; gap: 16px; }
+.hero.has-orb { display: grid; grid-template-columns: 1fr minmax(200px, 340px); align-items: center; gap: 16px; }
+.hero.has-orb.compact { grid-template-columns: 1fr minmax(160px, 250px); padding-top: clamp(20px, 4vw, 36px); padding-bottom: clamp(20px, 4vw, 36px); }
+.hero-orb-wrap { display: block; }
 .hero-orb { width: 100%; height: auto; display: block; pointer-events: none; user-select: none; }
 @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
   @media (prefers-reduced-motion: no-preference) {
@@ -373,7 +375,7 @@ button.btn-iri { color: #070a0f; }
   }
 }
 @keyframes zg-orb { to { transform: translateY(-26px) scale(1.04) rotate(-4deg); } }
-@media (max-width: 640px) { .hero.has-orb { grid-template-columns: 1fr; } .hero.has-orb .studio-mark { display: none; } .hero-orb { order: -1; width: min(240px, 70%); margin: -8px auto 4px; } }
+@media (max-width: 640px) { .hero.has-orb, .hero.has-orb.compact { grid-template-columns: 1fr; } .hero.has-orb .studio-mark { display: none; } .hero-orb-wrap { order: -1; } .hero.compact .hero-orb { width: min(200px, 60%); } .hero-orb { width: min(240px, 70%); margin: -8px auto 4px; } }
 
 /* ---------- motion (Studio Standards: transform and opacity only; nothing loops; all off with reduced motion) ---------- */
 @keyframes zg-rise { from { opacity: 0; transform: translateY(8px); } }

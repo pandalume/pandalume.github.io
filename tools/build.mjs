@@ -74,6 +74,10 @@ const iconOf = id => '/apps/' + id + '/' + (['icon.webp', 'icon.png', 'icon.jpg'
 
 const LOGO = `<img class="zg-logo" src="/assets/zg-logo.webp" alt="" width="38" height="38">`;
 // Drawn icons from Lucide (ISC licence, Shared AI Library), instead of text symbols like → or ×. site.js and family.js use the same set.
+// The Zenith orb: the ZG logo in iridescent glass with its orbit and moon (Blender, Tools\zenith-zg-orb.py). A seamless
+// animated loop where motion is welcome; the still first frame for reduced motion and as the fallback.
+// The loop is an animated AVIF (24 fps, 5 s, 230 KB; the same loop as WebP would be 1.8 MB).
+const ORB = `<picture class="hero-orb-wrap"><source type="image/avif" srcset="/assets/zenith-orb-loop.avif" media="(prefers-reduced-motion: no-preference)"><img class="hero-orb" src="/assets/zenith-orb.webp" alt="" width="600" height="420" fetchpriority="high"></picture>`;
 const ICON = { arrow: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>' };   // Lucide (ISC) arrow-right
 
 function page({ title, description, body, noindex = false, canonical = '', image = '', csp = '', scripts = '' }) {
@@ -201,7 +205,7 @@ function home() {
   <img class="studio-mark" src="/assets/pandalume-mark.webp" alt="${esc(site.developer)} logo" width="80" height="80">
   <h1>Apps and games by <span class="accent">${esc(site.developer)}</span></h1>
   <p>Small, private apps made by one developer and downloaded straight from here: always the newest version, with every older one kept.</p></div>
-  <img class="hero-orb" src="/assets/zenith-orb.webp" alt="" width="640" height="449" fetchpriority="high">
+  ${ORB}
 </section>
 <section id="apps"><div class="sec-row"><h2 class="sec">Apps</h2>${filters}</div>
 ${listed.length ? cards : '<p class="muted">Apps are on their way.</p>'}</section>
@@ -286,8 +290,8 @@ function familyPage() {
     canonical: site.baseUrl + '/family/',
     csp: `default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' ${f.supabaseUrl}; base-uri 'none'; form-action 'none'`,
     scripts: `${f.useSigninPage ? `\n<script src="${A('/assets/gsignin.js')}" defer></script>` : ''}\n<script src="${A('/assets/family.js')}" defer></script>`,
-    body: `<section class="hero"><h1>Family &amp; friends</h1>
-<p>Apps ${esc(site.developer)} shares with people it knows. Sign in with the Google account you were invited with.</p></section>
+    body: `<section class="hero has-orb compact"><div><h1>Family &amp; friends</h1>
+<p>Apps ${esc(site.developer)} shares with people it knows. Sign in with the Google account you were invited with.</p></div>${ORB}</section>
 <div id="family" data-supabase="${esc(f.supabaseUrl)}" data-key="${esc(f.publishableKey)}" data-contact="${esc(site.contact)}"${f.useSigninPage ? ' data-signin="zenith"' : ''}>
 <noscript><p>The Family page needs JavaScript.</p></noscript>
 <p class="muted" data-state="loading">Loading…</p></div>
@@ -350,7 +354,8 @@ function ownerPage() {
     title: `Owner · ${site.name}`, description: 'For the owner of Zenith Gen Orbit.', noindex: true,
     csp: `default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' ${f.supabaseUrl} https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'`,
     scripts: `\n<link rel="manifest" href="/owner/manifest.webmanifest">\n<script src="/assets/qrcode.js?v=1" defer></script>${f.useSigninPage ? `\n<script src="${A('/assets/gsignin.js')}" defer></script>` : ''}\n<script src="${A('/assets/owner.js')}" defer></script>`,
-    body: `<div id="owner" data-supabase="${esc(f.supabaseUrl)}" data-key="${esc(f.publishableKey)}" data-repo="${esc(site.repo)}"${f.useSigninPage ? ' data-signin="zenith"' : ''}><p class="muted">Loading…</p></div>
+    body: `<section class="hero has-orb compact"><div><h1>Zenith Owner</h1><p>Your apps, downloads and Family list, in one place.</p></div>${ORB}</section>
+<div id="owner" data-supabase="${esc(f.supabaseUrl)}" data-key="${esc(f.publishableKey)}" data-repo="${esc(site.repo)}"${f.useSigninPage ? ' data-signin="zenith"' : ''}><p class="muted">Loading…</p></div>
 <script type="application/json" id="owner-data">${JSON.stringify({ tiles, rows }).replace(/</g, '\\u003c')}</script>`
   });
 }
