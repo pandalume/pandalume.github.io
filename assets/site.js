@@ -139,7 +139,7 @@ function initGallery() {
     dlg = document.createElement('dialog'); dlg.className = 'lightbox'; dlg.setAttribute('aria-label', 'Screenshots'); dlg.setAttribute('closedby', 'any');
     // no caption or counter (like Play's viewer): just the picture, close, and previous/next (or swipe, or arrow keys)
     const ico = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-    dlg.innerHTML = `<img alt=""><button type="button" class="lb-close" aria-label="Close" autofocus>${ico('M6 6l12 12M18 6L6 18')}</button>` + (imgs.length > 1 ? `<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous screenshot">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="lb-next" aria-label="Next screenshot">${ico('M9 5l7 7-7 7')}</button></div>` : '');
+    dlg.innerHTML = `<img alt=""><button type="button" class="lb-close" aria-label="Close" autofocus>${ico('M18 6 6 18M6 6l12 12')}</button>` + (imgs.length > 1 ? `<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous screenshot">${ico('m15 18-6-6 6-6')}</button><button type="button" class="lb-next" aria-label="Next screenshot">${ico('m9 18 6-6-6-6')}</button></div>` : '');
     dlg.addEventListener('click', ev => { const t = ev.target.closest('button') || ev.target; if (t === dlg || t.matches('.lb-close')) close(); if (t.matches('.lb-next')) show(i + 1); if (t.matches('.lb-prev')) show(i - 1); });
     dlg.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') show(i + 1); if (ev.key === 'ArrowLeft') show(i - 1); });
     dlg.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true });

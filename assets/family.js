@@ -95,14 +95,14 @@ ${everyone.length ? `<section><div class="sec-row"><h2 class="sec">Public <span 
   <img class="icon" alt="" width="64" height="64" src="${esc(a.icon)}">
   <div><h3>${esc(a.name)}</h3><p class="muted small">${esc(a.category || '')}</p></div>
   <p class="tag">${esc(a.tagline)}</p>
-  <div class="chips">${(a.platforms || []).map(p => `<span class="chip">${PLAT[p]}</span>`).join('')}${a.version ? `<span class="chip ghost">v${esc(a.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
+  <div class="chips">${(a.platforms || []).map(p => `<span class="chip">${PLAT[p]}</span>`).join('')}${a.version ? `<span class="chip ghost ver-chip">v${esc(a.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
 </a>`;
     const latest = (a.releases || []).find(r => r.status === 'live');
     return `<a class="card app-card" href="#${esc(a.id)}">
   <img class="icon" alt="" width="64" height="64" data-img="${esc(a.id)}|icon">
   <div><h3>${esc(a.name)}</h3><p class="muted small">${esc(a.category || 'Family & friends')}</p></div>
   <p class="tag">${esc(a.tagline)}</p>
-  <div class="chips">${chips(a)}${latest ? `<span class="chip ghost">v${esc(latest.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
+  <div class="chips">${chips(a)}${latest ? `<span class="chip ghost ver-chip">v${esc(latest.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
 </a>`;
   }
   function section(list) {
@@ -144,7 +144,7 @@ ${r !== latestAny ? `<p class="notes"><b>What's new in ${esc(r.version)}:</b> ${
     const ds = app.dataSafety;
     const rel = app.releases || [];
     const ver = r => `<li class="${esc(r.status)}"><div class="vrow"><b>${esc(r.version)}</b><span class="muted small">${date(r.date)}</span></div><p>${esc(r.notes)}</p>${(r.changes || []).length ? `<ul>${r.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</li>`;
-    return `<p class="small"><a class="more-link back-link" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All shared apps</a></p>
+    return `<p class="small"><a class="more-link back-link" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>All shared apps</a></p>
 <section class="app-head"><img class="icon big" alt="" width="96" height="96" data-img="${esc(app.id)}|icon">
 <div class="app-title"><h1>${esc(app.name)}</h1><p class="by"><img src="/assets/pandalume-mark.webp" alt="" width="18" height="18">by <b>Pandalume Studio</b> <span class="muted">· ${app.visibility === 'owner' ? 'Just me (only you can see this)' : 'Family &amp; friends'}</span></p><p class="tag">${esc(app.tagline)}</p>
 <div class="chips">${chips(app)}${app.category ? `<span class="chip ghost">${esc(app.category)}</span>` : ''}</div></div></section>
@@ -156,7 +156,7 @@ ${shots.length ? `<section class="shots-sec" aria-label="Screenshots"><div class
 ${(app.features || []).length ? `<ul class="feat">${app.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
 ${(app.tags || []).length ? `<div class="chips tags">${app.tags.map(t => `<span class="chip ghost">${esc(t)}</span>`).join('')}</div>` : ''}</section>
 ${(() => { const today = new Date().toISOString().slice(0, 10); const evs = (app.events || []).filter(e => (!e.starts || e.starts <= today) && (!e.ends || e.ends >= today));
-  return evs.length ? `<section><h2 class="sec">Events &amp; offers</h2><div class="events">${evs.map(e => `<div class="card event">${e.ends ? `<span class="chip warn-chip">Ends ${date(e.ends)}</span>` : '<span class="chip">Now on</span>'}<h3>${esc(e.title)}</h3>${e.text ? `<p class="small">${esc(e.text)}</p>` : ''}${e.url ? `<a class="small" href="${esc(e.url)}">${esc(e.link || 'Find out more')} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}</div>`).join('')}</div></section>` : ''; })()}
+  return evs.length ? `<section><h2 class="sec">Events &amp; offers</h2><div class="events">${evs.map(e => `<div class="card event">${e.ends ? `<span class="chip warn-chip">Ends ${date(e.ends)}</span>` : '<span class="chip">Now on</span>'}<h3>${esc(e.title)}</h3>${e.text ? `<p class="small">${esc(e.text)}</p>` : ''}${e.url ? `<a class="small" href="${esc(e.url)}">${esc(e.link || 'Find out more')} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>` : ''}</div>`).join('')}</div></section>` : ''; })()}
 ${ds ? `<section><h2 class="sec">Data safety</h2><div class="card ds">
 ${(ds.collected || []).length ? `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 18H7a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 19 18zM12 9l-3.5 3.5h2.5V16h2v-3.5h2.5z"/></svg><div><b>Collects, only if you sign in</b><span>${esc(ds.collected.map(c => c.data).join(' · '))}</span></div></div>` : '<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 6.3 12.9L7.1 5.7A8 8 0 0 1 12 4zM5.7 7.1l11.2 11.2A8 8 0 0 1 5.7 7.1z"/></svg><div><b>Collects no data</b></div></div>'}
 ${(ds.sent || []).map(x => `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6l9-2-9-2V4l19 8z"/></svg><div><b>Sends ${esc(x.data)}</b><span>to ${esc(x.to)}: ${esc(x.why)}</span></div></div>`).join('')}

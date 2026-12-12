@@ -1,3 +1,50 @@
+---
+version: alpha
+name: Zenith Gen Orbit
+description: Pandalume Studio's app storefront. Dark "Refined Orbit" theme; the owner chose to keep these colours (2026-12-12).
+colors:
+  bg: "#070A0F"
+  surface: "#111723"
+  surface-2: "#0B0F17"
+  line: "#1D2638"
+  text: "#E9EDF5"
+  muted: "#9CA5B8"
+  primary: "#9AA2FA"
+  button: "#818CF8"
+  on-button: "#0B0E16"
+  secondary: "#73E6D8"
+  highlight: "#F3D9A4"
+  lilac: "#C084FC"
+  pink: "#F472B6"
+  warn: "#FBBF24"
+typography:
+  display:
+    fontFamily: Unbounded
+    fontWeight: 600
+  body:
+    fontFamily: Onest
+    fontSize: 15.5px
+    fontWeight: 400
+rounded:
+  card: 16px
+  button: 12px
+  pill: 99px
+---
+
+## Visual system (keep this in step with assets/site.css)
+
+- **Colours are a deliberate brand choice, not an "AI palette".** Purple (#818CF8 buttons, #9AA2FA links) and cyan
+  (#73E6D8: focus rings, data-safety icons, "for your device" highlight) on near-black come from the Zenith logo. The owner
+  kept them on 2026-12-12 (Shared AI Library handoff); only their shades were tuned for contrast ("Refined Orbit").
+  The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear only in the logo and the orb.
+- **Type:** Unbounded (headings, app names, the wordmark), Onest (everything else). Both SIL OFL, self-hosted in
+  assets/fonts. Section headings 20px over 15.5px text.
+- **Imagery:** the home hero's crystal orb is a Blender render (D:\Prototype projects\Tools\zenith-orb.py), exported as
+  assets/zenith-orb.webp. Icons are Lucide (ISC), drawn inline.
+- **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top
+  bar's shadow; press feedback 160 ms. Only transform and opacity animate; nothing loops; reduced motion keeps only short
+  fades. See Studio Standards §11 (Motion).
+
 # Zenith Gen Orbit: design
 
 Status: proposal, 22 Oct 2026. The build plan is at the bottom.

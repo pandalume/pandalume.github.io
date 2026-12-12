@@ -73,8 +73,8 @@ const bucket = n => { const s = STEPS.filter(x => x <= n).at(-1); return s >= 1e
 const iconOf = id => '/apps/' + id + '/' + (['icon.webp', 'icon.png', 'icon.jpg'].find(f => exists(path.join(CONTENT, 'apps', id, f))) || 'icon.webp');
 
 const LOGO = `<img class="zg-logo" src="/assets/zg-logo.webp" alt="" width="38" height="38">`;
-// Drawn icons (one 2px stroke), instead of text symbols like → or ×. site.js has the same set for the viewer.
-const ICON = { arrow: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' };
+// Drawn icons from Lucide (ISC licence, Shared AI Library), instead of text symbols like → or ×. site.js and family.js use the same set.
+const ICON = { arrow: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>' };   // Lucide (ISC) arrow-right
 
 function page({ title, description, body, noindex = false, canonical = '', image = '', csp = '', scripts = '' }) {
   return `<!doctype html>
@@ -178,7 +178,7 @@ function home() {
   <img class="icon vt-${a.id}" src="${iconOf(a.id)}" alt="" width="64" height="64">
   <div><h3>${esc(a.name)}</h3><p class="muted small">${esc(a.category || '')}</p></div>
   <p class="tag">${esc(a.tagline)}</p>
-  <div class="chips">${chips(a)}${latest ? `<span class="chip ghost">v${esc(latest.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
+  <div class="chips">${chips(a)}${latest ? `<span class="chip ghost ver-chip">v${esc(latest.version)}</span>` : '<span class="chip soon-chip">Coming soon</span>'}</div>
 </a>`;
   };
   // Sorted automatically: games and apps apart, and by genre (category) once there are enough of them.
@@ -197,10 +197,11 @@ function home() {
     title: `${site.name}: apps and games by ${site.developer}`,
     description: site.tagline,
     canonical: site.baseUrl + '/',
-    body: `<section class="hero">
+    body: `<section class="hero has-orb"><div>
   <img class="studio-mark" src="/assets/pandalume-mark.webp" alt="${esc(site.developer)} logo" width="80" height="80">
   <h1>Apps and games by <span class="accent">${esc(site.developer)}</span></h1>
-  <p>Small, private apps made by one developer and downloaded straight from here: always the newest version, with every older one kept.</p>
+  <p>Small, private apps made by one developer and downloaded straight from here: always the newest version, with every older one kept.</p></div>
+  <img class="hero-orb" src="/assets/zenith-orb.webp" alt="" width="640" height="449" fetchpriority="high">
 </section>
 <section id="apps"><div class="sec-row"><h2 class="sec">Apps</h2>${filters}</div>
 ${listed.length ? cards : '<p class="muted">Apps are on their way.</p>'}</section>
