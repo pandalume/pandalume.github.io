@@ -23,19 +23,19 @@ const Sync = (() => {
 
   async function auth(path, body) {
     const r = await fetch(cfg.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: cfg.anon, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'Auth failed');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || j.message || 'Auth failed'), { status: r.status, code: j.error_code || j.code || j.error || '' });
     return j;
   }
 
   /* email + password sign-in: not offered in the app (Google only); kept for the test harness's stand-in server */
   async function signIn(url, anon, email, password) {
     cfg = { url: (url || DEFAULT.url).replace(/\/+$/, ''), anon: anon || DEFAULT.anon, session: null, lastSync: 0 };
-    cfg.session = await auth('token?grant_type=password', { email, password }); cfg.signedInAt = Date.now();
+    cfg.session = await auth('token?grant_type=password', { email, password }); cfg.session._at = Date.now(); cfg.signedInAt = Date.now();
     cfg.email = email;
     await save();
   }
-  async function signOut() { if (cfg) { cfg.session = null; await save(); } }
+  async function signOut() { if (cfg) { cfg.session = null; delete cfg.expired; await save(); } }
 
   /* ---- Sign in with Google through Zenith's sign-in page (Studio Standards §12) ----
      Google stays on pandalume.github.io (the studio's own address, so Google can show the studio's name), and the page
@@ -131,7 +131,8 @@ const Sync = (() => {
   async function exchange(code, verifier) { return setSession(await auth('token?grant_type=pkce', { auth_code: code, code_verifier: verifier })); }
   async function setSession(s) {
     if (cfg.session && cfg.session.user && s.user && cfg.session.user.id !== s.user.id) cfg.lastSync = 0;
-    cfg.session = s; cfg.signedInAt = Date.now(); cfg.email = (s.user && s.user.email) || cfg.email; cfg.lastSync = cfg.lastSync || 0;
+    s._at = Date.now(); cfg.session = s; cfg.signedInAt = Date.now(); cfg.email = (s.user && s.user.email) || cfg.email; cfg.lastSync = cfg.lastSync || 0;
+    delete cfg.expired;
     await save(); return s;
   }
   async function signInGoogleLegacy() {
@@ -178,20 +179,60 @@ const Sync = (() => {
     await exchange(code, v); return true;
   }
 
-  async function refresh() {
-    if (!cfg.session || !cfg.session.refresh_token) return;
-    try { cfg.session = await auth('token?grant_type=refresh_token', { refresh_token: cfg.session.refresh_token }); await save(); } catch (e) { /* keep old */ }
+  /* Keeping the sign-in alive. Supabase gives a short-lived access key (about an hour) and a refresh key that can be used
+     ONCE: each refresh hands back a new pair and retires the old refresh key. So:
+       - refresh only when the access key is about to run out (or the server refused it), never on every sync;
+       - one refresh at a time: sync, the 15-second check and shared notes all wait for the same one;
+       - save the new pair straight away.
+     If the server says the refresh key is not valid any more (for example the app was closed in the middle of a refresh
+     on an earlier day), this device's sign-in cannot be repaired: it signs out of sync, remembers the account, says so
+     once, and asks to sign in again. Before, it kept the dead key and failed with "Sync error 401" every 15 seconds. */
+  let refreshing = null;
+  const EXPIRED_MSG = 'Sync is paused on this device because its sign-in expired. Sign in again in Settings › Cloud sync to carry on. Your notes here are kept.';
+  const expiredError = () => Object.assign(new Error(EXPIRED_MSG), { expired: true });
+  function freshFor() {   // ms the access key is still good for (0 if unknown)
+    const s = cfg && cfg.session; if (!s) return 0;
+    const exp = s.expires_at ? s.expires_at * 1000 : (s._at && s.expires_in ? s._at + s.expires_in * 1000 : 0);
+    return Math.max(0, exp - Date.now());
+  }
+  function refresh(force) {
+    if (!cfg || !cfg.session || !cfg.session.refresh_token) return Promise.resolve();
+    if (!force && freshFor() > 120000) return Promise.resolve();
+    if (!refreshing) refreshing = (async () => {
+      const used = cfg.session.refresh_token;
+      try {
+        const s = await auth('token?grant_type=refresh_token', { refresh_token: used });
+        s._at = Date.now();
+        if (cfg.session && cfg.session.refresh_token === used) { cfg.session = s; await save(); }
+      } catch (e) {
+        if (e && (e.status === 400 || e.status === 401 || e.status === 403) && cfg.session && cfg.session.refresh_token === used) {
+          cfg.expired = { email: cfg.email || (cfg.session.user && cfg.session.user.email) || '', at: Date.now(), code: e.code || String(e.status) };
+          cfg.session = null; await save();
+          try { window.dispatchEvent(new CustomEvent('quillix-sync-expired')); } catch (x) { /* no window */ }
+          throw expiredError();
+        }
+        /* offline or the server is busy: keep the current keys and try again next time */
+      } finally { refreshing = null; }
+    })();
+    return refreshing;
   }
 
   async function rest(method, path, body, extra) {
+    if (!cfg.session && cfg.expired) throw expiredError();
+    await refresh();
     let r = await fetch(cfg.url + '/rest/v1/' + path, { method, headers: headers(extra), body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 401) { await refresh(); r = await fetch(cfg.url + '/rest/v1/' + path, { method, headers: headers(extra), body: body ? JSON.stringify(body) : undefined }); }
+    if (r.status === 401 && cfg.session) {
+      await refresh(true);
+      if (!cfg.session) throw expiredError();
+      r = await fetch(cfg.url + '/rest/v1/' + path, { method, headers: headers(extra), body: body ? JSON.stringify(body) : undefined });
+    }
     if (!r.ok) throw new Error('Sync error ' + r.status + ': ' + (await r.text()).slice(0, 200));
     const t = await r.text(); return t ? JSON.parse(t) : null;   // return=minimal answers 201/204 with an empty body
   }
 
   const objPath = id => cfg.session.user.id + '/' + id;
   async function uploadBlob(rec) {
+    await refresh(); if (!cfg.session) throw expiredError();
     const body = rec.enc ? new Blob([rec.data], { type: 'application/octet-stream' }) : rec.data;
     const r = await fetch(cfg.url + '/storage/v1/object/quillix/' + objPath(rec.id), {
       method: 'POST', headers: { apikey: cfg.anon, Authorization: 'Bearer ' + cfg.session.access_token, 'x-upsert': 'true',
@@ -199,6 +240,7 @@ const Sync = (() => {
     if (!r.ok) throw new Error('Blob upload failed ' + r.status);
   }
   async function downloadBlob(id, meta) {
+    await refresh(); if (!cfg.session) throw expiredError();
     const r = await fetch(cfg.url + '/storage/v1/object/authenticated/quillix/' + objPath(id), { headers: { apikey: cfg.anon, Authorization: 'Bearer ' + cfg.session.access_token } });
     if (!r.ok) return;
     const buf = await r.arrayBuffer();
@@ -278,7 +320,9 @@ const Sync = (() => {
       }
       const out = JSON.parse(s); out.id = id;
       const when = new Date(local.modified || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      const meta = Object.assign({}, local, { id, title: (local.title || 'Untitled') + ' (conflict copy · ' + device() + ' ' + when + ')', modified: Date.now(), pinned: false });
+      // the copy keeps the date its contents were written, so it sits where it belongs in the list instead of jumping to
+      // the top and looking like the newest version (the date is also in its title)
+      const meta = Object.assign({}, local, { id, title: (local.title || 'Untitled') + ' (conflict copy · ' + device() + ' ' + when + ')', modified: local.modified || Date.now(), pinned: false });
       delete meta.shared;
       await DB.putDoc(out); await DB.putNote(meta);
     }
@@ -317,6 +361,7 @@ const Sync = (() => {
     return running;
   }
   async function runOnce(onProgress, mode) {
+    if (configured() && !signedIn() && cfg.expired) throw expiredError();
     if (!configured() || !signedIn()) throw new Error('Sync is not set up');
     await refresh(); await loadState();
     if (window.Editor && Editor.note && Editor.dirty) await Editor.save(true);   // the open note's latest typing counts as a local change
@@ -476,7 +521,7 @@ const Sync = (() => {
     } finally { wiping = false; }
   }
 
-  return { load, configured, signedIn, signIn, signOut, signInGoogle, signInGoogleLegacy, finishRedirect, DEFAULT, run, peek, pushDelete, rest, deleteCloud, refresh, getCfg: () => cfg, info: () => cfg && { url: cfg.url, email: cfg.email, lastSync: cfg.lastSync } };
+  return { load, configured, signedIn, signIn, signOut, signInGoogle, signInGoogleLegacy, finishRedirect, DEFAULT, run, peek, pushDelete, rest, deleteCloud, refresh, getCfg: () => cfg, info: () => cfg && { url: cfg.url, email: cfg.email, lastSync: cfg.lastSync, expired: cfg.expired || null } };
 })();
 
 /* Auto sync: keeps the cloud copy current so an unfinished note is not lost if the app is closed or the device sleeps.
@@ -510,7 +555,7 @@ const AutoSync = {
     finally { this.busy = false; }
   },
   status() {
-    if (!this.on()) return App.prefs.autoSync === false ? 'Off' : 'Sign in to turn on';
+    if (!this.on()) return App.prefs.autoSync === false ? 'Off' : (Sync.info() || {}).expired ? 'Paused · sign in again' : 'Sign in to turn on';
     if (this.lastError) return 'Last attempt failed: ' + this.lastError.slice(0, 60);
     const t = this.last || (Sync.info() || {}).lastSync; if (!t) return 'On';
     const m = Math.round((Date.now() - t) / 60000); return 'On · last synced ' + (m < 1 ? 'just now' : m + ' min ago');
@@ -520,6 +565,8 @@ const AutoSync = {
     DB.putNote = async n => { const r = await putNote(n); if (!AutoSync.busy) AutoSync.soon(); return r; };
     DB.putFolder = async f => { const r = await putFolder(f); if (!AutoSync.busy) AutoSync.soon(); return r; };
     setInterval(() => this.now(), 5 * 60000);
+    // the sign-in expired during a background sync: say so once, instead of failing quietly
+    window.addEventListener('quillix-sync-expired', () => { try { UI.pageRefresh(); UI.toast('Sync is paused: this device needs to sign in again. Settings › Cloud sync.', 9000); } catch (e) { /* no page open */ } });
     // quick check every 15 s while the app is on screen (newest 25 versions, ~2 KB), so the other device's edits show up fast
     setInterval(async () => { if (document.hidden || this.busy || !this.on() || navigator.onLine === false) return; try { if (await Sync.peek()) this.now(); } catch (e) { /* offline */ } }, 15000);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.now(true); else this.soon(1500); });

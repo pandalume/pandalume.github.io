@@ -581,7 +581,7 @@ const App = {
     return { title: 'Settings', body: [
       { head: 'Sync' },
       { card: [
-        { label: 'Cloud sync', value: signed ? 'Signed in as ' + ((info && info.email) || 'your Google account') : 'Off', sub: signed ? null : 'Only needed to use your notes on more than one device', more: true, onClick: () => this.syncSettings() },
+        { label: 'Cloud sync', value: signed ? 'Signed in as ' + ((info && info.email) || 'your Google account') : info && info.expired ? 'Paused · sign in again' : 'Off', sub: signed ? null : info && info.expired ? 'This device\'s sign-in expired. Your notes here are kept' : 'Only needed to use your notes on more than one device', more: true, onClick: () => this.syncSettings() },
         { label: 'Auto sync', toggle: P.autoSync !== false, sub: on => on ? (signed ? 'Syncs a few seconds after you stop writing' : 'Starts when you sign in') : 'Only when you tap Sync now', onToggle: on => { P.autoSync = on; this.savePrefs(); AutoSync.soon(500); } }] },
       { head: 'General' },
       { card: [
@@ -764,7 +764,9 @@ const App = {
         catch (e2) { UI.toast(e2 && e2.cancelled ? 'Sign-in cancelled.' : (e2.message || String(e2)), 7000); }
       }
     } }, h('span', { html: '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>' }), ' Sign in with Google');
-    await UI.modal('Cloud sync', [h('p.muted', 'Sign in with Google to sync your notes between your phone and computer. Locked notes are encrypted before they leave this device.'), google], [{ label: 'Cancel', value: null }]);
+    const ex = c.expired;   // this device's sign-in ran out: say so, and which account to use again
+    await UI.modal('Cloud sync', [ex ? h('p', 'Sync is paused on this device because its sign-in expired. Sign in again' + (ex.email ? ' with ' + ex.email : '') + ' to carry on. Nothing was lost: your notes here are kept, and anything changed meanwhile is sent once you are signed in.') : null,
+      h('p.muted', 'Sign in with Google to sync your notes between your phone and computer. Locked notes are encrypted before they leave this device.'), google].filter(Boolean), [{ label: 'Cancel', value: null }]);
   },
   /* Settings > Cloud sync > Delete my cloud data: everything this account synced is removed from the server; the notes on
      this device stay, and this device signs out (other devices sign out the next time they sync). */
@@ -789,7 +791,10 @@ const App = {
       const r = await Sync.run(m => !quiet && UI.toast(m, 30000), mode || 'both'); await this.refresh(); Share.discover();
       const cc = r.conflicts ? ` ${r.conflicts} note(s) changed on two devices: both versions kept ("conflict copy").` : '';
       if (!quiet || r.conflicts) UI.toast((mode === 'up' ? `Uploaded ${r.pushed}.` : mode === 'down' ? `Downloaded ${r.pulled}.` : `Synced. Sent ${r.pushed}, received ${r.pulled}.`) + cc, cc ? 9000 : 3000);
-    } catch (e) { if (!quiet || e.wiped) UI.toast(e.message, e.wiped ? 9000 : 6000); if (e.wiped) { await this.refresh(); this.renderList(); } }
+    } catch (e) {
+      if (e.expired) { UI.pageRefresh(); if (!quiet) UI.toast(e.message, 9000); return; }   // the quiet case is announced once by AutoSync
+      if (!quiet || e.wiped) UI.toast(e.message, e.wiped ? 9000 : 6000); if (e.wiped) { await this.refresh(); this.renderList(); }
+    }
   },
 };
 

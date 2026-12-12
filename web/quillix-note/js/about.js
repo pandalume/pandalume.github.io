@@ -10,7 +10,7 @@
      feed's SHA-256 and size, then handed to Android's installer or run silently over the installed Windows copy.
      Anything unusual (portable copy, incomplete feed, failed or mismatched download) opens the download page instead. */
 const WhatsNew = {
-  NOTES: /*WN*/{"ver":"1.5.6","code":18,"line":"Easier ways to get around your notes, and handwriting that lines up on every device.","items":["In a long note, go to top and go to bottom buttons appear once you scroll in, then fade away","Long notes open where you left off","A Top button takes you back up a long list of notes","Tap the page number to see all pages and jump to any of them","On computers, Home and End jump to the top or bottom of a note","Handwriting now lines up with typed text and ruled lines on both phones and computers","Fixed a rare case where a note deleted at the wrong moment could come back"]}/*WN*/,
+  NOTES: /*WN*/{"ver":"1.5.7","code":19,"line":"Smoother typing on phones, and more reliable sync.","items":["Go to top and go to bottom now work while you type, and take the cursor there so you can carry on writing","With the keyboard put away, these buttons no longer bring it back","Tapping an underlined word for spelling suggestions no longer leaves you without a keyboard","Sync stays signed in more reliably on every device","If a device ever needs to sign in again, sync now pauses and tells you, instead of showing an error","A note kept from two devices (\"conflict copy\") now keeps the date it was written, so it no longer looks like the newest version"]}/*WN*/,
   show() {
     const N = this.NOTES;
     return UI.modal('What’s new in ' + N.ver, [N.line ? h('p.wn-line', N.line) : null, N.items.length ? h('ul.wn-list', N.items.map(t => h('li', t))) : null],

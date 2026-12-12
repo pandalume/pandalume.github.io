@@ -1,7 +1,11 @@
 /* Getting around quickly:
    - In a note: once you have scrolled into it, a small "go to top" button appears at the bottom right, with "go to
      bottom" under it until you are near the end. It shows while you scroll and fades a couple of seconds after you
-     stop, so it never sits over your writing; tapping it keeps your typing position.
+     stop, so it never sits over your writing. With the keyboard down it keeps your typing position; while you are
+     typing (keyboard up) it also moves the caret to the very start or end, because Android scrolls back to the caret
+     after every tap while the keyboard is up - so that is where you carry on writing. With the keyboard put away but
+     the text still active, a tap would bring the keyboard back (and jump to the caret), so the button lets go of the
+     text first.
    - The notes list: a "Top" button appears once you are well down a long list.
    - A long note opens where you left off on this device (kept here only, for the last 200 notes; never synced).
    - Computers: Home and End jump to the top or bottom when you are not typing.
@@ -10,7 +14,7 @@ const Nav = {
   KEY: () => QX.key('qx.place'), MAX: 200, IDLE: 2200,
   init() {
     const ed = document.getElementById('editor'), sc = document.getElementById('docScroll');
-    const mk = (cls, label, icon, fn) => { const b = h('button.jump-b' + cls, { type: 'button', 'aria-label': label, title: label }); b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + icon + '"/></svg>'; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', fn); return b; };   // pointerdown: keep the caret where it is
+    const mk = (cls, label, icon, fn) => { const b = h('button.jump-b' + cls, { type: 'button', 'aria-label': label, title: label }); b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + icon + '"/></svg>'; b.addEventListener('pointerdown', e => { e.preventDefault(); const a = document.activeElement; if (e.pointerType === 'touch' && a && a.isContentEditable && !document.body.classList.contains('kb')) a.blur(); }); b.addEventListener('click', fn); return b; };   // pointerdown: keep the caret where it is (keyboard put away: let go of the text, see above)
     this.$jump = h('div#jumpNav.jump', { 'aria-hidden': 'true' },
       this.$up = mk('.up', 'Go to top', 'M12 19V5M5 12l7-7 7 7', () => this.to(sc, 0)),
       this.$down = mk('.down', 'Go to bottom', 'M12 5v14M5 12l7 7 7-7', () => this.to(sc, sc.scrollHeight)));
@@ -23,6 +27,7 @@ const Nav = {
     main.appendChild(this.$top);
     list.addEventListener('scroll', () => this.onScroll(list, this.$top, () => this.placeList(list)), { passive: true });
     document.addEventListener('keydown', e => this.key(e));
+    document.addEventListener('touchstart', () => { this._jt = 0; }, { capture: true, passive: true });   // a new touch: stop finishing a jump
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.remember(); });
   },
   /* one check per frame: show the control while scrolling (if it applies here), hide it after a pause */
@@ -51,9 +56,27 @@ const Nav = {
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     y = Math.max(0, Math.min(y, sc.scrollHeight - sc.clientHeight));
     if (window.Editor) Editor._viewGen = (Editor._viewGen || 0) + 1;   // cancels a pending "keep my place" correction
+    const typing = sc.id === 'docScroll' && this.typing();
+    if (typing) this.caretTo(y > sc.scrollTop ? 'end' : 'start');
     const near = sc.clientHeight * 1.2;
     if (!still && Math.abs(y - sc.scrollTop) > near * 2) sc.scrollTop = y > sc.scrollTop ? y - near : y + near;
     sc.scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' });
+    if (!typing) return;
+    // Android's own scroll to the caret lands a moment after the tap and stops the glide; finish it once that has
+    // happened (unless a new touch came first)
+    const jt = this._jt = (this._jt || 0) + 1;
+    for (const ms of [120, 320]) setTimeout(() => { if (this._jt === jt && Math.abs(sc.scrollTop - y) > 2) sc.scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' }); }, ms);
+  },
+  /* typing on a phone: a text box is active and the on-screen keyboard is up */
+  typing() { const a = document.activeElement; return !!(a && a.isContentEditable && document.body.classList.contains('kb')); },
+  caretTo(where) {
+    const pages = Editor.doc && Editor.doc.pages; if (!pages || !pages.length) return;
+    const e = Editor.els.get(pages[where === 'end' ? pages.length - 1 : 0].id); if (!e || !e.txt || !e.txt.isContentEditable) return;
+    if (where === 'end') { Editor.caretToEnd(e.txt); return; }
+    e.txt.focus({ preventScroll: true });
+    const first = document.createTreeWalker(e.txt, NodeFilter.SHOW_TEXT).nextNode(), r = document.createRange();
+    if (first) r.setStart(first, 0); else r.selectNodeContents(e.txt);
+    r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); Editor.activeTxt = e.txt;
   },
   hide() { for (const el of [this.$jump, this.$top]) if (el) { clearTimeout(el._idle); el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); } },
   /* computers: Home / End when not typing (inside text, the keys move the caret as usual) */
