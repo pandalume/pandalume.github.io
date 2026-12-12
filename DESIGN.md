@@ -90,10 +90,13 @@ rounded:
   The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear in the logo, the orb and the download buttons.
 - **Type:** Unbounded (headings, app names, the wordmark), Onest (everything else). Both SIL OFL, self-hosted in
   assets/fonts. One type ramp: 38/26 (page title, fluid between), 22 (headings on text pages), 20, 17, 15.5 (text), 14, 13, 12, 11. One radius scale: 8, 12, 16, 20, 22 (big app icon), 30 (phone frame), 99 (pills). Paper/paper-muted are only the white QR card in Zenith Owner.
-- **Imagery:** the Zenith orb: the ZG logo (traced from Studio Standards\Brand\zenith-gen-orbit-logo.png) in faceted
-  iridescent glass, with an orbit ring of flowing light and a gold moon that lights the logo as it passes. Rendered in
-  Blender by D:\Prototype projects\Tools\zenith-zg-orb.py as a seamless 5 s loop: assets/zenith-orb-loop.avif (animated)
-  and assets/zenith-orb.webp (its first frame, for reduced motion). Shown on the home, Family and Owner pages.
+- **Imagery:** the Zenith orb: the ZG logo, rebuilt on a grid (true verticals and horizontals, one slope for every
+  diagonal, equal strokes and gaps; outline in D:\Prototype projects\Tools\zg-grid.json), cut in clear iridescent crystal
+  with faceted edges that refract deep pink, violet and teal light. A clear glass orbit tube carries a glowing filament with
+  a comet trail of glitter, and a gold moon in a glass shell lights the crystal as it passes. Rendered in Blender by
+  D:\Prototype projects\Tools\zenith-zg-crystal.py (glow added afterwards) as a seamless 5 s loop: assets/zenith-orb-loop.avif
+  (animated) and assets/zenith-orb.webp (its first frame, for reduced motion). The same crystal ZG is the site logo and
+  app icons (Studio Standards\Brand\zenith-gen-orbit-logo-crystal.png). Shown on the home, Family and Owner pages.
   Icons are Lucide (ISC), drawn inline. Download buttons keep the iridescent gradient (owner's choice).
 - **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top
   bar's shadow; press feedback 160 ms. Only transform and opacity animate; nothing loops; reduced motion keeps only short
