@@ -95,8 +95,8 @@ rounded:
   with faceted edges that refract deep pink, violet and teal light. A clear glass orbit tube carries a glowing filament with
   a comet trail of glitter, and a gold moon in a glass shell lights the crystal as it passes. Rendered in Blender by
   D:\Prototype projects\Tools\zenith-zg-crystal.py (glow added afterwards) as a seamless 5 s loop: assets/zenith-orb-loop.avif
-  (animated) and assets/zenith-orb.webp (its first frame, for reduced motion). The same crystal ZG is the site logo and
-  app icons (Studio Standards\Brand\zenith-gen-orbit-logo-crystal.png). Shown on the home, Family and Owner pages.
+  (animated) and assets/zenith-orb.webp (its first frame, for reduced motion). The site logo and app icons use the same
+  grid ZG in the original pearlescent finish (pearl mode of the same script; Studio Standards\Brand\zenith-gen-orbit-logo-pearl.png). Shown on the home, Family and Owner pages.
   Icons are Lucide (ISC), drawn inline. Download buttons keep the iridescent gradient (owner's choice).
 - **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top
   bar's shadow; press feedback 160 ms. Only transform and opacity animate; nothing loops; reduced motion keeps only short
