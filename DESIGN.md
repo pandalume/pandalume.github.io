@@ -17,17 +17,59 @@ colors:
   lilac: "#C084FC"
   pink: "#F472B6"
   warn: "#FBBF24"
+  warn-light: "#FCD34D"
+  tag-text: "#CBD5E1"
+  chip-text: "#C7D2FE"
+  frame: "#2B3446"
+  control: "#161F30"
+  scrim: "#030407"
+  shadow: "#000000"
+  paper: "#FFFFFF"
+  paper-muted: "#555555"
 typography:
   display:
     fontFamily: Unbounded
+    fontSize: 38px
+    fontWeight: 600
+  display-sm:
+    fontFamily: Unbounded
+    fontSize: 26px
+    fontWeight: 600
+  headline:
+    fontFamily: Unbounded
+    fontSize: 20px
+    fontWeight: 600
+  title:
+    fontFamily: Onest
+    fontSize: 17px
     fontWeight: 600
   body:
     fontFamily: Onest
     fontSize: 15.5px
     fontWeight: 400
+  body-sm:
+    fontFamily: Onest
+    fontSize: 14px
+    fontWeight: 400
+  label:
+    fontFamily: Onest
+    fontSize: 13px
+    fontWeight: 500
+  caption:
+    fontFamily: Onest
+    fontSize: 12px
+    fontWeight: 500
+  micro:
+    fontFamily: Onest
+    fontSize: 11px
+    fontWeight: 600
 rounded:
-  card: 16px
-  button: 12px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 20px
+  icon: 22px
+  frame: 30px
   pill: 99px
 ---
 
@@ -38,7 +80,7 @@ rounded:
   kept them on 2026-12-12 (Shared AI Library handoff); only their shades were tuned for contrast ("Refined Orbit").
   The warm highlight #F3D9A4 marks the current version and the orb's moon. Gradients appear only in the logo and the orb.
 - **Type:** Unbounded (headings, app names, the wordmark), Onest (everything else). Both SIL OFL, self-hosted in
-  assets/fonts. Section headings 20px over 15.5px text.
+  assets/fonts. One type ramp: 38/26 (page title, fluid between), 20, 17, 15.5 (text), 14, 13, 12, 11. One radius scale: 8, 12, 16, 20, 22 (big app icon), 30 (phone frame), 99 (pills). Paper/paper-muted are only the white QR card in Zenith Owner.
 - **Imagery:** the home hero's crystal orb is a Blender render (D:\Prototype projects\Tools\zenith-orb.py), exported as
   assets/zenith-orb.webp. Icons are Lucide (ISC), drawn inline.
 - **Motion:** page-to-page view transitions (the app icon flies to its page), a scroll-driven drift on the orb and the top
