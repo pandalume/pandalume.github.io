@@ -105,14 +105,14 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<met
 <div class="zg-launch" aria-hidden="true"><img src="/assets/zg-logo.webp" alt="" width="88" height="88"></div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="/">${LOGO}<span><b class="iri-text">ZENITH GEN</b><small>ORBIT</small></span></a>
+  <a class="brand" href="/">${LOGO}<span><b>ZENITH GEN</b><small>ORBIT</small></span></a>
   <nav><a href="/#apps">Apps</a><a href="/updates/">What's new</a><a href="/install/"><span class="nav-long">Install </span>help</a></nav>
 </div></header>
 <main class="wrap" id="main">
 ${body}
 </main>
 <footer class="foot"><div class="wrap">
-  <p>No ads. No tracking. No cookies.</p>
+  <p>No ads, tracking or cookies, here or in the apps.</p>
   <p><a href="/">Home</a><a href="/updates/">What's new</a><a href="/install/">Install help</a>${site.family ? '<a href="/family/">Family &amp; friends</a>' : ''}<a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="mailto:${esc(site.contact)}">Contact</a></p>
   <p class="muted studio-foot"><img src="/assets/pandalume-mark.webp" alt="" width="28" height="28">© ${new Date().getUTCFullYear()} ${esc(site.developer)} · ${esc(site.name)}</p>
 </div></footer>
@@ -200,7 +200,7 @@ function home() {
     body: `<section class="hero">
   <img class="studio-mark" src="/assets/pandalume-mark.webp" alt="${esc(site.developer)} logo" width="80" height="80">
   <h1>Apps and games by <span class="accent">${esc(site.developer)}</span></h1>
-  <p>Small, private apps made by one developer. No ads, no tracking. Download them here directly, always the newest version, with every older one kept.</p>
+  <p>Small, private apps made by one developer and downloaded straight from here: always the newest version, with every older one kept.</p>
 </section>
 <section id="apps"><div class="sec-row"><h2 class="sec">Apps</h2>${filters}</div>
 ${listed.length ? cards : '<p class="muted">Apps are on their way.</p>'}</section>
@@ -366,7 +366,7 @@ function appPage(app) {
     const files = r ? r.files.filter(f => KINDS[f.kind] === p) : [];
     const short = `${site.baseUrl}/get/${app.id}/${p}/`;
     return `<div class="card dl" data-platform="${p}">
-  <div class="dl-head"><h3>${PLATFORMS[p]}</h3><span class="muted small">${esc(info.requires || '')}</span></div>
+  <div class="dl-head"><h2 class="dl-h">${PLATFORMS[p]}</h2><span class="muted small">${esc(info.requires || '')}</span></div>
   ${r ? `<p class="ver">Version ${esc(r.version)} · ${date(r.date)}</p>
   <div class="dl-body"><div class="dl-main"><div class="btns">${files.map((f, i) => fileButton(f, i === 0)).join('')}</div>
   ${p === 'android' ? APK_HINT : p === 'web' ? WEB_HINT : ''}

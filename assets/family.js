@@ -132,7 +132,7 @@ ${mine.length ? `<section><div class="sec-row"><h2 class="sec">Just me <span cla
       plats.length && ['Works on', plats.map(p => PLAT[p].replace('Web app', 'Web')).join(' · ')]].filter(Boolean);
     const panels = plats.map(p => {
       const r = latestFor(app, p), files = r ? r.files.filter(f => KINDS[f.kind] === p) : [];
-      return `<div class="card dl" data-platform="${p}"><div class="dl-head"><h3>${PLAT[p]}</h3><span class="muted small">${esc(app.platforms[p].requires || '')}</span></div>
+      return `<div class="card dl" data-platform="${p}"><div class="dl-head"><h2 class="dl-h">${PLAT[p]}</h2><span class="muted small">${esc(app.platforms[p].requires || '')}</span></div>
 ${r ? `<p class="ver">Version ${esc(r.version)} · ${date(r.date)}</p>
 <div class="btns">${files.map((f, i) => f.kind === 'web' ? `<a class="btn btn-iri" href="/family/web/${esc(app.id)}/" target="_blank" rel="noopener"><span>${LABEL.web}</span><small>${HINT.web}</small></a>` : `<button type="button" class="btn ${i ? 'btn-ghost' : 'btn-iri'}" data-act="dl" data-app="${esc(app.id)}" data-name="${esc(f.name)}"><span>${LABEL[f.kind]}</span><small>${mb(f.size)} · ${HINT[f.kind]}</small></button>`).join('')}</div>
 ${p === 'web' ? '<p class="small muted dl-note">Opens in your browser with this same Google account, always the newest version. To keep it like an app, add it to your home screen (iPhone/iPad: <b>Share › Add to Home Screen</b>).</p>' : ''}

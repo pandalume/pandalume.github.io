@@ -113,33 +113,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Tap a screenshot to see it large; arrows, swipe and Esc work, and the phone's Back button closes it.
 // Works for every gallery on any page (public app pages, and the Family page, which draws its own later).
+// Built on the browser's own modal <dialog> (GoogleChrome/modern-web-guidance "dialog", Shared AI Library): the page
+// behind goes inert, focus stays inside and returns to the screenshot afterwards, and Esc or Android's back gesture
+// close it, with no focus trap or Esc handler of our own.
 function initGallery() {
-  let imgs = [], i = 0, box = null, x0 = null, pushed = false;
+  let imgs = [], i = 0, dlg = null, x0 = null, pushed = false;
   const show = n => {
-    i = (n + imgs.length) % imgs.length; const im = $('img', box);
+    i = (n + imgs.length) % imgs.length; const im = $('img', dlg);
     if (im.getAttribute('src')) { im.classList.remove('swap'); void im.offsetWidth; im.classList.add('swap'); }   // replay the fade for the next one
     im.src = imgs[i]; im.alt = `Screenshot ${i + 1} of ${imgs.length}`;
-    for (const n of [i - 1, i + 1]) if (imgs[(n + imgs.length) % imgs.length]) new Image().src = imgs[(n + imgs.length) % imgs.length];   // next ones ready to swipe to
+    for (const n of [i - 1, i + 1]) new Image().src = imgs[(n + imgs.length) % imgs.length];   // next ones ready to swipe to
   };
-  const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
-  function shut() { if (box) leave(box, 'closing'); box = null; document.removeEventListener('keydown', key); }
-  function close() { if (!box) return; shut(); if (pushed) { pushed = false; history.back(); } }
-  window.addEventListener('popstate', () => { if (box) { pushed = false; shut(); } });
+  // our own close (button, tap outside): fade out first; Esc and the back gesture close at once (the browser does it)
+  const close = () => { if (!dlg || dlg.classList.contains('closing')) return; const d = dlg;
+    if (REDUCED.matches) return d.close();
+    d.classList.add('closing'); d.addEventListener('animationend', () => d.close(), { once: true }); setTimeout(() => d.open && d.close(), 300); };
+  // Back on phones whose browser doesn't close dialogs by itself: an extra history step that Back takes away
+  window.addEventListener('popstate', () => { if (dlg?.open) { pushed = false; dlg.close(); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gallery] .shot');
     if (!b) return;
     const g = b.closest('[data-gallery]'), all = $$('.shot', g);
     imgs = all.map(s => $('img', s)?.src || '').filter(Boolean);
-    if (!imgs.length) return;
-    box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Screenshot');
+    if (!imgs.length || typeof HTMLDialogElement !== 'function') return;
+    dlg = document.createElement('dialog'); dlg.className = 'lightbox'; dlg.setAttribute('aria-label', 'Screenshots'); dlg.setAttribute('closedby', 'any');
     // no caption or counter (like Play's viewer): just the picture, close, and previous/next (or swipe, or arrow keys)
     const ico = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-    box.innerHTML = `<img alt=""><button type="button" class="lb-close" aria-label="Close">${ico('M6 6l12 12M18 6L6 18')}</button>` + (imgs.length > 1 ? `<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous screenshot">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="lb-next" aria-label="Next screenshot">${ico('M9 5l7 7-7 7')}</button></div>` : '');
-    box.addEventListener('click', ev => { const t = ev.target.closest('button') || ev.target; if (t === box || t.matches('.lb-close')) close(); if (t.matches('.lb-next')) show(i + 1); if (t.matches('.lb-prev')) show(i - 1); });
-    box.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true });
-    box.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; });
-    document.body.append(box); document.addEventListener('keydown', key);
+    dlg.innerHTML = `<img alt=""><button type="button" class="lb-close" aria-label="Close" autofocus>${ico('M6 6l12 12M18 6L6 18')}</button>` + (imgs.length > 1 ? `<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous screenshot">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="lb-next" aria-label="Next screenshot">${ico('M9 5l7 7-7 7')}</button></div>` : '');
+    dlg.addEventListener('click', ev => { const t = ev.target.closest('button') || ev.target; if (t === dlg || t.matches('.lb-close')) close(); if (t.matches('.lb-next')) show(i + 1); if (t.matches('.lb-prev')) show(i - 1); });
+    dlg.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') show(i + 1); if (ev.key === 'ArrowLeft') show(i - 1); });
+    dlg.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true });
+    dlg.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; });
+    dlg.addEventListener('close', () => { const d = dlg; dlg = null; d.remove(); if (pushed) { pushed = false; history.back(); } });
+    document.body.append(dlg);
+    show(Math.max(0, all.indexOf(b)));
+    dlg.showModal();
     try { history.pushState({ zgLightbox: 1 }, ''); pushed = true; } catch { pushed = false; }
-    show(Math.max(0, all.indexOf(b))); $('.lb-close', box).focus();
   });
 }
