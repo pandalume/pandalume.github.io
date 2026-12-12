@@ -220,6 +220,39 @@ t('launch screen: on every page, never blocks taps, under 1.5 s', () => {
   assert.match(css, /\(display-mode: standalone\)/);
 });
 
+console.log('layout');
+t('top bar stays pinned to the top edge on every screen (nothing unpins it or turns the page into its own scroller)', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'assets', 'site.css'), 'utf8');
+  assert.match(css, /\.top \{ position: sticky; top: 0;/);
+  assert.ok(!/\.top\s*\{[^}]*position:\s*(static|relative)/.test(css), 'something sets the bar to static');
+  assert.ok(!/(html|body)\s*\{[^}]*overflow(-x|-y)?:\s*(hidden|auto|scroll)/.test(css), 'html/body overflow breaks the pinned bar (use clip)');
+  assert.match(html('index.html'), /viewport-fit=cover/);
+  assert.match(css, /padding-top: env\(safe-area-inset-top\)/);
+});
+t('screenshots have no heading or captions; the viewer has no counter', () => {
+  const h = html('apps/bambowl/index.html');
+  assert.ok(!/<h2[^>]*>Screenshots<\/h2>/.test(h) && !/figcaption[^<]*screenshot/i.test(h));
+  const js = fs.readFileSync(path.join(ROOT, 'assets', 'site.js'), 'utf8');
+  assert.ok(!js.includes('lb-count'));
+});
+t('one "What\'s new" per release (not repeated in every download panel)', () => {
+  const h = html('apps/bambowl/index.html');
+  assert.equal((h.match(/What's new<\/h2>/g) || []).length, 1);
+  assert.ok(!h.includes("<b>What's new:</b>"));
+});
+t('page transitions: each app icon has a unique transition name on a page', () => {
+  const vt = fs.readFileSync(out('assets/vt.css'), 'utf8');
+  assert.match(vt, /\.vt-bambowl \{ view-transition-name: icon-bambowl; \}/);
+  for (const f of ['index.html', 'apps/bambowl/index.html', 'apps/quillix-note/index.html']) {
+    if (!fs.existsSync(out(f))) continue;
+    const names = [...html(f).matchAll(/class="[^"]*\bvt-([a-z0-9-]+)/g)].map(m => m[1]);
+    assert.equal(names.length, new Set(names).size, `${f} repeats a transition name`);
+  }
+});
+t('no text symbols standing in for icons on pages (→ × ‹ ›)', () => {
+  for (const f of ['index.html', 'apps/bambowl/index.html']) assert.ok(!/[→×‹›✦]/.test(html(f).replace(/<b>[^<]*›[^<]*<\/b>/g, '')), f);
+});
+
 console.log('rules (bad data is refused before anything is written)');
 const good = appsData('bambowl');
 const bad = (name, mut, re) => t(name, () => {

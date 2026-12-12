@@ -127,40 +127,42 @@ ${mine.length ? `<section><div class="sec-row"><h2 class="sec">Just me <span cla
   function detailView(app) {
     const plats = shown(app);
     const latestAny = (app.releases || []).find(r => r.status === 'live');
+    // same quick facts as an app page on the main site (requirements are on each panel)
     const facts = [latestAny && ['Version', latestAny.version], latestAny && ['Updated', date(latestAny.date)],
-      ...plats.map(p => app.platforms[p].requires && [plats.length > 1 ? PLAT[p] : 'Requires', app.platforms[p].requires.replace(' or newer', '+')])].filter(Boolean);
+      plats.length && ['Works on', plats.map(p => PLAT[p].replace('Web app', 'Web')).join(' · ')]].filter(Boolean);
     const panels = plats.map(p => {
       const r = latestFor(app, p), files = r ? r.files.filter(f => KINDS[f.kind] === p) : [];
       return `<div class="card dl" data-platform="${p}"><div class="dl-head"><h3>${PLAT[p]}</h3><span class="muted small">${esc(app.platforms[p].requires || '')}</span></div>
 ${r ? `<p class="ver">Version ${esc(r.version)} · ${date(r.date)}</p>
 <div class="btns">${files.map((f, i) => f.kind === 'web' ? `<a class="btn btn-iri" href="/family/web/${esc(app.id)}/" target="_blank" rel="noopener"><span>${LABEL.web}</span><small>${HINT.web}</small></a>` : `<button type="button" class="btn ${i ? 'btn-ghost' : 'btn-iri'}" data-act="dl" data-app="${esc(app.id)}" data-name="${esc(f.name)}"><span>${LABEL[f.kind]}</span><small>${mb(f.size)} · ${HINT[f.kind]}</small></button>`).join('')}</div>
-${p === 'web' ? '<p class="small dl-hint">Opens in your browser, signed in with this same Google account, and always the newest version. To keep it like an app, add it to your home screen (iPhone/iPad: <b>Share › Add to Home Screen</b>).</p>' : ''}
+${p === 'web' ? '<p class="small muted dl-note">Opens in your browser with this same Google account, always the newest version. To keep it like an app, add it to your home screen (iPhone/iPad: <b>Share › Add to Home Screen</b>).</p>' : ''}
 ${p === 'android' ? '<p class="small dl-hint">Chrome will ask <b>"File might be harmful"</b> because the app isn\'t from the Play Store. Tap <b>Download anyway</b>, then open the file to install.</p>' : ''}
-<p class="notes"><b>What's new:</b> ${esc(r.notes)}</p>
-<p class="small">${p === 'web' ? '<a href="/install/#web">Add it to your home screen</a>' : `<a href="/install/#${p}">How to install on ${PLAT[p]}</a>`}</p>` : '<p class="muted">No download yet. Check back soon.</p>'}</div>`;
+${r !== latestAny ? `<p class="notes"><b>What's new in ${esc(r.version)}:</b> ${esc(r.notes)}</p>` : ''}
+<p class="small">${p === 'web' ? '<a href="/install/#web">Home screen help</a>' : `<a href="/install/#${p}">How to install on ${PLAT[p]}</a>`}</p>` : '<p class="muted">No download yet. Check back soon.</p>'}</div>`;
     }).join('');
     const shots = (app.screenshots || []).map(s => typeof s === 'string' ? { file: s } : s);
     const ds = app.dataSafety;
     const rel = app.releases || [];
     const ver = r => `<li class="${esc(r.status)}"><div class="vrow"><b>${esc(r.version)}</b><span class="muted small">${date(r.date)}</span></div><p>${esc(r.notes)}</p>${(r.changes || []).length ? `<ul>${r.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</li>`;
-    return `<p class="small"><a href="#">← All shared apps</a></p>
+    return `<p class="small"><a class="more-link back-link" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All shared apps</a></p>
 <section class="app-head"><img class="icon big" alt="" width="96" height="96" data-img="${esc(app.id)}|icon">
 <div class="app-title"><h1>${esc(app.name)}</h1><p class="by"><img src="/assets/pandalume-mark.webp" alt="" width="18" height="18">by <b>Pandalume Studio</b> <span class="muted">· ${app.visibility === 'owner' ? 'Just me (only you can see this)' : 'Family &amp; friends'}</span></p><p class="tag">${esc(app.tagline)}</p>
 <div class="chips">${chips(app)}${app.category ? `<span class="chip ghost">${esc(app.category)}</span>` : ''}</div></div></section>
 ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
 <section class="dls">${panels}</section>
-${shots.length ? `<section><h2 class="sec">Screenshots</h2><div class="shots style-${esc(app.shotStyle || 'clean')}" data-gallery>${shots.map((s, n) => `<button type="button" class="shot${s.wide ? ' wide' : ''}" aria-label="Enlarge screenshot ${n + 1}"><img alt="" data-img="${esc(app.id)}|shots/${esc(s.file)}"></button>`).join('')}</div></section>` : ''}
+${latestAny ? `<section class="whats-new"><h2 class="sec">What's new</h2><p class="muted small">${esc(latestAny.version)} · ${date(latestAny.date)}</p><p>${esc(latestAny.notes)}</p>${(latestAny.changes || []).length ? `<ul class="feat">${latestAny.changes.slice(0, 4).map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</section>` : ''}
+${shots.length ? `<section class="shots-sec" aria-label="Screenshots"><div class="shots style-${esc(app.shotStyle || 'clean')}" data-gallery>${shots.map((s, n) => `<button type="button" class="shot${s.wide ? ' wide' : ''}" aria-label="Enlarge screenshot ${n + 1}"><img alt="" data-img="${esc(app.id)}|shots/${esc(s.file)}"></button>`).join('')}</div></section>` : ''}
 <section><h2 class="sec">About</h2>${(app.description || []).map(p => `<p>${esc(p)}</p>`).join('')}
 ${(app.features || []).length ? `<ul class="feat">${app.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
 ${(app.tags || []).length ? `<div class="chips tags">${app.tags.map(t => `<span class="chip ghost">${esc(t)}</span>`).join('')}</div>` : ''}</section>
 ${(() => { const today = new Date().toISOString().slice(0, 10); const evs = (app.events || []).filter(e => (!e.starts || e.starts <= today) && (!e.ends || e.ends >= today));
-  return evs.length ? `<section><h2 class="sec">Events &amp; offers</h2><div class="events">${evs.map(e => `<div class="card event">${e.ends ? `<span class="chip warn-chip">Ends ${date(e.ends)}</span>` : '<span class="chip">Now on</span>'}<h3>${esc(e.title)}</h3>${e.text ? `<p class="small">${esc(e.text)}</p>` : ''}${e.url ? `<a class="small" href="${esc(e.url)}">${esc(e.link || 'Find out more')} →</a>` : ''}</div>`).join('')}</div></section>` : ''; })()}
+  return evs.length ? `<section><h2 class="sec">Events &amp; offers</h2><div class="events">${evs.map(e => `<div class="card event">${e.ends ? `<span class="chip warn-chip">Ends ${date(e.ends)}</span>` : '<span class="chip">Now on</span>'}<h3>${esc(e.title)}</h3>${e.text ? `<p class="small">${esc(e.text)}</p>` : ''}${e.url ? `<a class="small" href="${esc(e.url)}">${esc(e.link || 'Find out more')} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>` : ''}</div>`).join('')}</div></section>` : ''; })()}
 ${ds ? `<section><h2 class="sec">Data safety</h2><div class="card ds">
-${(ds.collected || []).length ? `<div class="ds-row"><span aria-hidden="true">•</span><div><b>Collects, only if you sign in</b><span>${esc(ds.collected.map(c => c.data).join(' · '))}</span></div></div>` : '<div class="ds-row"><span aria-hidden="true">•</span><div><b>Collects no data</b></div></div>'}
-${(ds.sent || []).map(x => `<div class="ds-row"><span aria-hidden="true">•</span><div><b>Sends ${esc(x.data)}</b><span>to ${esc(x.to)}: ${esc(x.why)}</span></div></div>`).join('')}
-${ds.encryptedInTransit ? '<div class="ds-row"><span aria-hidden="true">•</span><div><b>Data is encrypted in transit</b></div></div>' : ''}
-${ds.deletion ? `<div class="ds-row"><span aria-hidden="true">•</span><div><b>You can delete your data</b><span>${esc(ds.deletion)}</span></div></div>` : ''}
-${(ds.extras || []).map(x => `<div class="ds-row"><span aria-hidden="true">•</span><div><span>${esc(x)}</span></div></div>`).join('')}</div></section>` : ''}
+${(ds.collected || []).length ? `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 18H7a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 19 18zM12 9l-3.5 3.5h2.5V16h2v-3.5h2.5z"/></svg><div><b>Collects, only if you sign in</b><span>${esc(ds.collected.map(c => c.data).join(' · '))}</span></div></div>` : '<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 6.3 12.9L7.1 5.7A8 8 0 0 1 12 4zM5.7 7.1l11.2 11.2A8 8 0 0 1 5.7 7.1z"/></svg><div><b>Collects no data</b></div></div>'}
+${(ds.sent || []).map(x => `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6l9-2-9-2V4l19 8z"/></svg><div><b>Sends ${esc(x.data)}</b><span>to ${esc(x.to)}: ${esc(x.why)}</span></div></div>`).join('')}
+${ds.encryptedInTransit ? '<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4z"/></svg><div><b>Data is encrypted in transit</b></div></div>' : ''}
+${ds.deletion ? `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 14H7zm3-4h6l1 2h4v2H4V5h4z"/></svg><div><b>You can delete your data</b><span>${esc(ds.deletion)}</span></div></div>` : ''}
+${(ds.extras || []).map(x => `<div class="ds-row"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg><div><span>${esc(x)}</span></div></div>`).join('')}</div></section>` : ''}
 ${rel.length ? `<section><h2 class="sec">Version history</h2><ol class="versions">${rel.slice(0, 1).map(ver).join('')}</ol>
 ${rel.length > 1 ? `<details class="older"><summary>Show ${rel.length - 1} older version${rel.length - 1 > 1 ? 's' : ''}</summary><ol class="versions">${rel.slice(1).map(ver).join('')}</ol></details>` : ''}</section>` : ''}
 <p class="small"><a href="/apps/${esc(app.id)}/privacy/">${esc(app.name)} privacy policy</a> · <a href="/apps/${esc(app.id)}/terms/">Terms of use</a></p>`;

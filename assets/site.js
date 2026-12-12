@@ -88,6 +88,7 @@ document.addEventListener('click', async e => {
   if (f) {
     $$('.chip-btn[data-filter]').forEach(b => b.classList.toggle('on', b === f));
     $$('.app-card[data-platforms]').forEach(c => { c.hidden = !!f.dataset.filter && !c.dataset.platforms.split(' ').includes(f.dataset.filter); });
+    $$('.grid').forEach(g => { g.classList.remove('refilter'); void g.offsetWidth; g.classList.add('refilter'); });   // replay the cards' stagger
   }
 });
 
@@ -117,7 +118,8 @@ function initGallery() {
   const show = n => {
     i = (n + imgs.length) % imgs.length; const im = $('img', box);
     if (im.getAttribute('src')) { im.classList.remove('swap'); void im.offsetWidth; im.classList.add('swap'); }   // replay the fade for the next one
-    im.src = imgs[i]; const c = $('.lb-count', box); if (c) c.textContent = `${i + 1} / ${imgs.length}`;
+    im.src = imgs[i]; im.alt = `Screenshot ${i + 1} of ${imgs.length}`;
+    for (const n of [i - 1, i + 1]) if (imgs[(n + imgs.length) % imgs.length]) new Image().src = imgs[(n + imgs.length) % imgs.length];   // next ones ready to swipe to
   };
   const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
   function shut() { if (box) leave(box, 'closing'); box = null; document.removeEventListener('keydown', key); }
@@ -130,8 +132,10 @@ function initGallery() {
     imgs = all.map(s => $('img', s)?.src || '').filter(Boolean);
     if (!imgs.length) return;
     box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Screenshot');
-    box.innerHTML = '<img alt=""><button type="button" class="lb-close" aria-label="Close">×</button>' + (imgs.length > 1 ? '<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous">‹</button><span class="lb-count"></span><button type="button" class="lb-next" aria-label="Next">›</button></div>' : '');
-    box.addEventListener('click', ev => { if (ev.target === box || ev.target.matches('.lb-close')) close(); if (ev.target.matches('.lb-next')) show(i + 1); if (ev.target.matches('.lb-prev')) show(i - 1); });
+    // no caption or counter (like Play's viewer): just the picture, close, and previous/next (or swipe, or arrow keys)
+    const ico = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+    box.innerHTML = `<img alt=""><button type="button" class="lb-close" aria-label="Close">${ico('M6 6l12 12M18 6L6 18')}</button>` + (imgs.length > 1 ? `<div class="lb-bar"><button type="button" class="lb-prev" aria-label="Previous screenshot">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="lb-next" aria-label="Next screenshot">${ico('M9 5l7 7-7 7')}</button></div>` : '');
+    box.addEventListener('click', ev => { const t = ev.target.closest('button') || ev.target; if (t === box || t.matches('.lb-close')) close(); if (t.matches('.lb-next')) show(i + 1); if (t.matches('.lb-prev')) show(i - 1); });
     box.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true });
     box.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); x0 = null; });
     document.body.append(box); document.addEventListener('keydown', key);

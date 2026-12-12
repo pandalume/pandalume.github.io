@@ -14,8 +14,19 @@
   --t-press: 160ms; --t: 200ms; --t-slow: 280ms; --t-toast: 400ms;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Plus Jakarta Sans", system-ui, sans-serif; overflow-x: hidden; }
+/* The page's own browser parts carry the theme too: selection, scrollbars, caret, checkboxes, tap flash.
+   overflow-x: clip (not hidden) so the top bar can stay pinned: hidden turns the page into its own scroller. */
+html { -webkit-text-size-adjust: 100%; scrollbar-color: #2b3446 var(--bg); accent-color: var(--purple); caret-color: var(--cyan);
+  -webkit-tap-highlight-color: transparent; scroll-padding-top: calc(76px + env(safe-area-inset-top)); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Plus Jakarta Sans", system-ui, sans-serif; overflow-x: clip; }
+::selection { background: rgba(129, 140, 248, .45); color: #fff; }
+a, button, summary, .shot { touch-action: manipulation; }
+h1, h2, h3 { text-wrap: balance; } p, li { text-wrap: pretty; }
+.ico { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; flex: none; }
+.more-link { display: inline-flex; align-items: center; gap: 4px; }
+.more-link .ico { transition: transform var(--t) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .more-link:hover .ico { transform: translateX(3px); } }
+.accent { color: var(--lilac); }
 a { color: var(--cyan); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
@@ -24,9 +35,17 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .5em; }
 h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; }
 .iri-text { background: var(--iri); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
-/* header / footer */
-.top { position: sticky; top: 0; z-index: 10; background: rgba(11, 15, 23, .96); border-bottom: 1px solid var(--line); }
-.top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; flex-wrap: wrap; }
+/* header / footer: the bar is pinned to the top edge and runs edge to edge on every screen; in the installed app it
+   sits under the status bar (viewport-fit=cover + the safe-area padding) instead of leaving a gap above it */
+.top { position: sticky; top: 0; z-index: 30; background: #0b0f17; border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); view-transition-name: zg-top; }
+.top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+/* once the page scrolls, a soft shadow fades in under the bar (scroll-driven, so no script listens to scrolling) */
+.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 14px; background: linear-gradient(rgba(0, 0, 0, .35), transparent); opacity: 0; pointer-events: none; }
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  .top::after { animation: zg-shade linear both; animation-timeline: scroll(block root); animation-range: 0px 80px; }
+}
+@keyframes zg-shade { to { opacity: 1; } }
+
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); }
 .brand:hover { text-decoration: none; }
 .brand span { display: flex; flex-direction: column; line-height: 1.05; }
@@ -35,7 +54,16 @@ h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav a { color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
 nav a:hover { color: var(--text); background: var(--bg2); text-decoration: none; }
-.foot { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 20px; padding-bottom: 32px; font-size: 13px; color: var(--muted); }
+/* phones: one row, always (logo and name never wrap; "Install help" becomes "help" when space runs out) */
+.brand { flex: none; white-space: nowrap; }
+@media (max-width: 600px) {
+  .top-in { min-height: 54px; gap: 8px; }
+  .top .zg-logo { width: 32px; height: 32px; }
+  .brand { gap: 8px; } .brand b { font-size: 14px; } .brand small { font-size: 8.5px; }
+  .top nav { gap: 0; flex-wrap: nowrap; } .top nav a { padding: 6px 8px; white-space: nowrap; }
+}
+@media (max-width: 430px) { .nav-long { display: none; } }
+.foot { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 20px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); font-size: 13px; color: var(--muted); }
 .foot p { margin: 4px 0; } .foot a { margin-right: 14px; }
 
 /* hero */
@@ -75,12 +103,14 @@ nav a:hover { color: var(--text); background: var(--bg2); text-decoration: none;
 .app-head h1 { margin: 0 0 4px; } .app-head .tag { margin: 0; }
 .by { margin: 0 0 6px; font-size: 14px; } .by b { color: var(--cyan); }
 @media (max-width: 520px) { .app-head { flex-direction: column; align-items: flex-start; } }
-.dls { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-top: 20px; }
+.dls { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 20px; }
 .dl.mine { border-color: rgba(115, 230, 216, .45); }
 .dl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .dl-head h3 { margin: 0; }
 .ver { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
-.btns { display: flex; flex-direction: column; gap: 8px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns .btn { flex: 1 1 220px; max-width: 340px; }
+@media (max-width: 560px) { .btns .btn { max-width: none; } }
 .btn { display: flex; flex-direction: column; padding: 11px 16px; border-radius: 12px; font-weight: 700; position: relative; transition: transform var(--t-press) var(--ease-out); }
 .btn:active { transform: scale(.97); }
 .btn small { font-weight: 500; font-size: 12px; opacity: .8; }
@@ -103,7 +133,6 @@ pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px
 .shots img { display: block; height: 400px; width: auto; max-width: none; border-radius: 16px; border: 1px solid var(--line2); background: var(--bg2); }
 .shots .shot.wide img { height: 300px; border-radius: 10px; }
 .style-phone .shot:not(.wide) { padding: 10px 6px; border-radius: 30px; background: #0b0f17; border: 2px solid #2b3446; box-shadow: 0 6px 20px rgba(0,0,0,.35); position: relative; }
-.style-phone .shot:not(.wide)::before { content: ""; position: absolute; top: 3px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #2b3446; }
 .style-phone .shot:not(.wide) img { height: 380px; border: 0; border-radius: 20px; }
 @media (max-width: 560px) { .shots img { height: 340px; } .style-phone .shot:not(.wide) img { height: 320px; } .shots .shot.wide img { height: 200px; } }
 .feat { padding-left: 20px; } .feat li { margin: 4px 0; }
@@ -145,14 +174,19 @@ pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px
 .share-btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--text); background: var(--bg2); border: 1px solid var(--line2); border-radius: 99px; padding: 7px 16px; cursor: pointer; align-self: flex-start; }
 .share-btn:hover { border-color: var(--purple); }
 @media (max-width: 520px) { .share-btn { position: absolute; top: 0; right: 0; } }
-.facts { display: flex; flex-wrap: wrap; margin: 18px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); overflow: hidden; }
-.facts div { flex: 1 1 110px; padding: 10px 14px; border-right: 1px solid var(--line); }
-.facts div:last-child { border-right: 0; }
-.facts dt { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.facts dd { margin: 2px 0 0; font-weight: 700; font-size: 14.5px; }
+/* quick facts: equal cells divided by hairlines (the gap shows the line colour behind them) */
+.facts { display: flex; flex-wrap: wrap; gap: 1px; margin: 18px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--line); overflow: hidden; }
+.facts div { flex: 1 1 130px; padding: 10px 14px; background: var(--bg2); }
+.facts dt { font-size: 12px; color: var(--muted); }
+.facts dd { margin: 2px 0 0; font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.ver, .vrow, .info-grid dd, .getbar small { font-variant-numeric: tabular-nums; }
+.dl-note { margin: 10px 0 0; }
+.whats-new p { margin: 4px 0; } .whats-new .feat { margin: 8px 0; }
+.shots-sec { margin-top: 28px; }
 .dl-body { display: flex; gap: 16px; align-items: flex-start; }
 .dl-main { flex: 1; min-width: 0; }
-.qr-box { margin: 0; text-align: center; width: 148px; flex: none; }
+.qr-box { margin: 0; text-align: center; width: 132px; flex: none; }
+.qr-box svg { width: 132px; height: 132px; }
 .qr-box svg { display: block; border-radius: 10px; }
 .qr-box figcaption { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.35; }
 @media (max-width: 760px), (pointer: coarse) { .qr-box { display: none; } }
@@ -165,14 +199,15 @@ pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px
 .versions > li:target { background: rgba(129, 140, 248, .08); border-radius: 0 12px 12px 0; }
 
 /* lightbox */
-.lightbox { position: fixed; inset: 0; z-index: 40; background: rgba(4, 6, 10, .92); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.lightbox { position: fixed; inset: 0; z-index: 40; background: rgba(3, 4, 7, .97); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lightbox { flex-direction: column; gap: 14px; padding: 68px 16px 18px; }
 .lightbox img { max-width: 100%; max-height: calc(100% - 62px); border-radius: 14px; object-fit: contain; }
 .lightbox button { position: absolute; font: inherit; font-size: 22px; line-height: 1; color: var(--text); background: rgba(22, 31, 48, .9); border: 1px solid var(--line2); border-radius: 99px; width: 44px; height: 44px; cursor: pointer; }
-.lb-close { top: 14px; right: 14px; z-index: 1; display: flex; align-items: center; justify-content: center; }
+.lightbox .ico { width: 22px; height: 22px; }
+.lightbox { overscroll-behavior: contain; touch-action: pan-y; }
+.lb-close { top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 1; display: flex; align-items: center; justify-content: center; }
 .lb-bar { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .lightbox .lb-bar button { position: static; display: flex; align-items: center; justify-content: center; }
-.lb-count { font-size: 13px; color: var(--muted); min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* phone download bar */
 .getbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(11, 15, 23, .97); border-top: 1px solid var(--line2); transform: translateY(110%); transition: transform var(--t-slow) var(--ease-out); }
@@ -185,7 +220,6 @@ pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px
 @media (prefers-reduced-motion: reduce) { .getbar { transition: none; } }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 45; animation: zg-toast-in var(--t-toast) ease; background: var(--bg2); border: 1px solid var(--purple); color: var(--text); padding: 8px 16px; border-radius: 99px; font-size: 13px; }
 
-@media (max-width: 600px) { .top { position: static; } }
 .foot a { display: inline-block; }
 .principles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
@@ -321,12 +355,20 @@ button.btn-iri { color: #070a0f; }
 @keyframes zg-toast-in { from { opacity: 0; transform: translate(-50%, 100%); } }
 @keyframes zg-toast-out { to { opacity: 0; transform: translate(-50%, 6px); } }
 @keyframes zg-out { to { opacity: 0; } }
-/* page content settles in once; it can be read and tapped straight away */
-#main { animation: zg-rise var(--t-slow) var(--ease-out) backwards; }
-/* app cards: a quick stagger on load, and again when a filter brings them back */
-.grid > .app-card { animation: zg-rise var(--t-slow) var(--ease-out) backwards; }
-.grid > .app-card:nth-child(2) { animation-delay: 50ms; } .grid > .app-card:nth-child(3) { animation-delay: 90ms; }
-.grid > .app-card:nth-child(4) { animation-delay: 120ms; } .grid > .app-card:nth-child(n+5) { animation-delay: 140ms; }
+/* Moving between pages: the browser cross-fades them, the top bar stays put and an app's icon flies from its card to
+   its page (view transitions, from GoogleChrome/modern-web-guidance in the Shared AI Library; browsers without it just
+   change page). This is the one authored moment; pages don't each play their own entrance as well. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 140ms var(--ease-out) both zg-vt-out; }
+::view-transition-new(root) { animation: 260ms var(--ease-out) both zg-vt-in; }
+::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--ease-out); }
+::view-transition-group(zg-top), ::view-transition-old(zg-top), ::view-transition-new(zg-top) { animation: none; }
+@keyframes zg-vt-out { to { opacity: 0; } }
+@keyframes zg-vt-in { from { opacity: 0; transform: translateY(8px); } }
+/* app cards: a quick stagger when a filter brings them back */
+.grid.refilter > .app-card { animation: zg-rise var(--t-slow) var(--ease-out) backwards; }
+.grid.refilter > .app-card:nth-child(2) { animation-delay: 50ms; } .grid.refilter > .app-card:nth-child(3) { animation-delay: 90ms; }
+.grid.refilter > .app-card:nth-child(4) { animation-delay: 120ms; } .grid.refilter > .app-card:nth-child(n+5) { animation-delay: 140ms; }
 /* opened sections (older versions, fingerprints, more details) slide in instead of jumping */
 details[open] > :not(summary) { animation: zg-rise var(--t) var(--ease-out); }
 .toast.out, .owner-toast.out { animation: zg-toast-out var(--t) var(--ease-out) forwards; }
@@ -349,7 +391,12 @@ details[open] > :not(summary) { animation: zg-rise var(--t) var(--ease-out); }
 
 /* reduced motion: gentler, not nothing. Nothing moves or scales; things that appear still fade in briefly. */
 @media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   #main, .lightbox, .lightbox img, .toast, .owner-toast, details[open] > :not(summary) { animation: zg-fade 200ms ease !important; }
   .zg-launch { display: none; }
 }
+
+/* page rhythm: the same gap under the top bar on every page */
+#main { padding-top: 24px; }
+#main > :first-child, #main > :first-child > :first-child { margin-top: 0; }
