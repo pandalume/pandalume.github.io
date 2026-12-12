@@ -120,8 +120,9 @@ nav a:hover { color: var(--text); background: var(--bg2); text-decoration: none;
 @media (hover: hover) and (pointer: fine) { .btn-iri:hover::after { opacity: 1; } }
 .btn-ghost { border: 1px solid var(--line2); color: var(--text); background: var(--bg2); }
 .btn-ghost:hover { border-color: var(--purple); }
-.notes { margin: 14px 0 8px; font-size: 14px; max-width: 70ch; }
-.dl-note, .dl-hint, .tip, .prose p, .prose li, .whats-new p { max-width: 70ch; }
+.notes { margin: 14px 0 8px; font-size: 14px; }
+/* readable lines: about 75-80 characters (this font's "0" is wide, so 37em, not 70ch) */
+.notes, .dl-note, .dl-hint, .tip, .prose p, .prose li, .whats-new p, #main section > p, .feat li, .ds-row span, .ds-more li span { max-width: 37em; }
 .hash { margin: 8px 0; font-size: 13px; }
 .hash summary { cursor: pointer; color: var(--muted); }
 .hash div { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-top: 8px; align-items: center; }
@@ -130,7 +131,7 @@ code { font: 12px/1.5 ui-monospace, Consolas, monospace; color: #c7d2fe; overflo
 pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
 .copy { font: inherit; font-size: 12px; color: var(--text); background: var(--bg2); border: 1px solid var(--line2); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
 /* screenshots: sideways strip like Google Play */
-.shots { display: flex; gap: 12px; overflow-x: auto; padding: 6px 6px 14px; margin: 0 -6px; scroll-padding-inline: 6px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.shots { display: flex; gap: 12px; overflow-x: auto; padding: 6px 16px 14px; margin: 0 -16px; scroll-padding-inline: 16px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
 .shots img { display: block; height: 400px; width: auto; max-width: none; border-radius: 16px; border: 1px solid var(--line2); background: var(--bg2); }
 .shots .shot.wide img { height: 300px; border-radius: 10px; }
 .style-phone .shot:not(.wide) { padding: 10px 6px; border-radius: 30px; background: #0b0f17; border: 2px solid #2b3446; box-shadow: 0 6px 20px rgba(0,0,0,.35); position: relative; }
