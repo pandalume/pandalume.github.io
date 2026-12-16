@@ -237,7 +237,7 @@ const TEXT_CSS = `
 .T ul.todo li::before{content:"";position:absolute;left:-30px;top:7px;width:15px;height:15px;border:2px solid currentColor;border-radius:4px;opacity:.65}
 .T ul.todo li.done{text-decoration:line-through;opacity:.55}
 .T ul.todo li.done::before{background:#2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center/11px no-repeat;border-color:#2563eb;opacity:1}
-.T table{border-collapse:collapse;margin:6px 0;width:100%;table-layout:fixed}.T td,.T th{border:1px solid rgba(128,128,128,.55);padding:3px 8px;vertical-align:top;line-height:26px}
+.T table{border-collapse:collapse;margin:6px 0;width:100%;table-layout:fixed}.T td,.T th{border:1px solid rgba(128,128,128,.55);padding:3px 8px;vertical-align:top;line-height:26px}.T th{font-weight:700;text-align:left;background:rgba(128,128,128,.12)}
 .T img{max-width:100%;height:auto;vertical-align:bottom;border-radius:4px}
 .T pre{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;background:rgba(128,128,128,.14);border-radius:6px;padding:6px 10px;margin:4px 0}.T a{color:#2563eb}.T blockquote{margin:0;padding-left:14px;border-left:3px solid rgba(128,128,128,.5);opacity:.85}.T hr{border:0;border-top:1px solid rgba(128,128,128,.5);margin:12px 0}
 .T .audio-chip{display:inline-block;padding:0 12px 0 10px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563eb;font-size:.8em;line-height:26px;cursor:pointer;user-select:none;margin:2px 0}

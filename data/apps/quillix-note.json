@@ -110,6 +110,68 @@
   },
   "releases": [
     {
+      "version": "1.5.9",
+      "code": 21,
+      "date": "2026-12-16",
+      "status": "live",
+      "notes": "New writing tools: formatted paste, find and replace, a live word count and table tools.",
+      "changes": [
+        "Text copied from AI chats, Word, Excel, Google Docs and web pages keeps its bold, italics, lists, headings, tables and links instead of showing ** marks",
+        "After pasting Markdown or a table, tap Keep as text in the message if you wanted the plain words",
+        "New Find and replace in the note menu: find words or phrases, match case or whole words only, replace one or all, and undo",
+        "A live word count at the bottom of the note: select text to count just that part, or tap it for characters and reading time",
+        "New Superscript, Subscript and Copy formatting buttons in the text toolbar",
+        "Tables can be sorted by a column, show a column's total and average, get a total row, and use a header row",
+        "Smoother text selection on phones: no more jumping back and forth when pulling a handle past the bars or the keyboard, and the end glides into view when you let go",
+        "Messages with an Undo or Apply button now always show above the keyboard"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.jon.quillixnote.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Quillix-Note-Android-1.5.9.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.9/Quillix-Note-Android-1.5.9.apk",
+          "size": 24445745,
+          "sha256": "1c3a17124a40794eeefc167c335dc539dc129dee476b353d885b901fb8755d9f"
+        },
+        {
+          "kind": "portable",
+          "name": "Quillix-Note-Portable-1.5.9.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.9/Quillix-Note-Portable-1.5.9.exe",
+          "size": 118530699,
+          "sha256": "345f36f8190ad1dfbfa6d579cc8ad70a185dd5df045427dbd482c5aca8a19de0"
+        },
+        {
+          "kind": "setup",
+          "name": "Quillix-Note-Setup-1.5.9.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.9/Quillix-Note-Setup-1.5.9.exe",
+          "size": 118856986,
+          "sha256": "c4cec6a9d90f1eed09e6073057e061f019d065f5d04ff5cb252c24462495e0e5"
+        },
+        {
+          "kind": "web",
+          "name": "quillix-note-web-1.5.9",
+          "url": "https://pandalume.github.io/web/quillix-note/",
+          "size": 14988743,
+          "sha256": "cafc460763f2a8dd08a3c8d0e5ecc1b6289f0b9144c2fc82f9860b2113b1cf9c"
+        }
+      ]
+    },
+    {
       "version": "1.5.8",
       "code": 20,
       "date": "2026-12-16",

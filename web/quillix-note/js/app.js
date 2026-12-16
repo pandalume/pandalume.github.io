@@ -542,7 +542,7 @@ const App = {
       { label: 'Writing shortcuts', onClick: () => More.shortcutsGuide() },
       { label: 'Note details', value: 'Pages, words, created and changed', onClick: () => this.details() }];
     UI.menu(document.getElementById('edMore'), [
-      { label: 'Search in note', onClick: () => this.findInNote() },
+      { label: 'Find and replace', onClick: () => Find.open(false) },
       { label: 'All pages', onClick: () => Editor.pagesOverview() },
       { label: 'Note style', onClick: () => this.noteStyle(true) },
       { sep: true },
@@ -580,9 +580,7 @@ const App = {
       inTable ? { label: 'Table: insert column right', icon: 'table', onClick: () => Editor.tableOp('colRight') } : null, inTable ? { label: 'Table: insert column left', icon: 'table', onClick: () => Editor.tableOp('colLeft') } : null,
       inTable ? { label: 'Table: delete row', icon: 'table', onClick: () => Editor.tableOp('delRow') } : null, inTable ? { label: 'Table: delete column', icon: 'table', onClick: () => Editor.tableOp('delCol') } : null, inTable ? { label: 'Table: delete table', icon: 'table', danger: true, onClick: () => Editor.tableOp('delTable') } : null]);
   },
-  findInNote() {
-    UI.prompt('Find in note', '', { ok: 'Find' }).then(t => { if (!t) return; Editor.setMode('text'); if (!window.find || !window.find(t, false, false, true)) UI.toast('Not found'); });
-  },
+  findInNote() { Find.open(false); },
   details() {
     const n = Editor.note, text = Editor.plainText(), words = (text.match(/\S+/g) || []).length, strokes = Editor.doc.pages.reduce((a, p) => a + p.strokes.length, 0);
     const row = (k, v) => h('div.kv', h('span', k), h('b', String(v)));

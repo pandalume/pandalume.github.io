@@ -155,12 +155,14 @@ const Editor = {
     add('undo', 'Undo', 2, b('undo', 'Undo', () => this.undo(), 'mob.q-undo')); add('redo', 'Redo', 2, b('redo', 'Redo', () => this.redo(), 'mob.q-redo'));
     add('bold', 'Bold', 3, fb('bold', 'bold', 'Bold', 'bold')); add('italic', 'Italic', 3, fb('italic', 'italic', 'Italic', 'italic'));
     add('underline', 'Underline', 3, fb('underline', 'underline', 'Underline', 'underline')); add('strike', 'Strikethrough', 3, fb('strike', 'strike', 'Strikethrough', 'strikeThrough'));
+    add('sup', 'Superscript', 3, fb('sup', 'sup', 'Superscript', 'superscript')); add('sub', 'Subscript', 3, fb('sub', 'sub', 'Subscript', 'subscript'));
     add('ol', 'Numbered list', 4, b('ol', 'Numbered list', () => this.exec('insertOrderedList'))); add('ul', 'Bullet points', 4, b('ul', 'Bullet points', () => this.exec('insertUnorderedList')));
     add('align', 'Align text', 4, this.alignBtn = dd(ico('alignL', 20), 'Align text', x => this.alignPanel(x)));
     add('indent', 'Indent', 4, b('indent', 'Indent', () => this.exec('indent'))); add('outdent', 'Outdent', 4, b('outdent', 'Outdent', () => this.exec('outdent')));
     add('font', 'Font', 5, this.fontBtn = dd('Font', 'Font', x => this.fontPanel(x), 'wide')); add('spacing', 'Line spacing', 5, dd(ico('spacing', 20), 'Line spacing', x => this.spacingPanel(x)));
     add('link', 'Link', 6, b('link', 'Link', () => this.insertLink())); add('image', 'Image or video', 6, b('image', 'Insert image or video', () => this.imageMenu())); add('table', 'Table', 6, b('table', 'Insert table', () => this.insertTable()));
     add('hr', 'Divider line', 6, b('divider', 'Insert divider line', () => this.exec('insertHorizontalRule'))); add('stamp', 'Date and time', 6, b('clock', 'Insert date and time', () => this.exec('insertText', new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))));
+    add('painter', 'Copy formatting', 6, Tools.painterButton(b('painter', 'Copy formatting', () => Tools.painterTap())));
     add('clear', 'Clear formatting', 6, b('clearfmt', 'Clear formatting (selection, or the whole line)', () => this.clearFormatting()));
     add('mic', 'Voice recording', 7, b('mic', 'Voice recording', () => this.recToggle())); add('ai', 'AI assist', 7, b('sparkle', 'AI assist for selected text', () => Assist.textMenu()));
     this.layoutBar('txt');
@@ -196,7 +198,7 @@ const Editor = {
     const cs = getComputedStyle(e), px = Math.round(parseFloat(cs.fontSize) || this.fontPx);
     const l = this.sizeBtn.querySelector('.ddl'); if (l && l.textContent !== String(px)) l.textContent = px;
     const q = c => { try { return document.queryCommandState(c); } catch (err) { return false; } };
-    for (const [id, c] of [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough']]) if (this.fmtBtns[id]) this.fmtBtns[id].classList.toggle('on', q(c));
+    for (const [id, c] of [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough'], ['sup', 'superscript'], ['sub', 'subscript']]) if (this.fmtBtns[id]) this.fmtBtns[id].classList.toggle('on', q(c));
     const al = q('justifyCenter') ? 'alignC' : q('justifyRight') ? 'alignR' : q('justifyFull') ? 'alignJ' : 'alignL';
     const al2 = this.alignBtn && this.alignBtn.querySelector('.ddl'); if (al2 && al2.dataset.a !== al) { al2.dataset.a = al; al2.innerHTML = ico(al, 20); }
     const f = this.fontBtn && this.fontBtn.querySelector('.ddl'), fam = cs.fontFamily.replace(/["']/g, ''), m = this.FONTS.find(([v]) => fam.startsWith(v.replace(/["']/g, '').split(',')[0]));
@@ -289,14 +291,18 @@ const Editor = {
      is on every touch update - far too fast going down, in fits and starts going up (seen on a phone). So while text is
      selected, the note runs behind the top bar, the bottom toolbars and (Android 11+) the keyboard, with the bars on
      top: to the browser the handle is then always over the note, and it never scrolls by itself. The app scrolls
-     instead: while the handle's line is behind a bar (or the keyboard), steadily, slow at the edge and faster the
-     deeper it goes. The app never changes the selection during a drag (seen on a phone: the browser then drops the
-     handles and the drag ends); only the browser moves it, with each update from the finger.
-     A finger held still sends the browser nothing, so the note would pause every time it rests (seen on a phone). So
-     while it is held behind a bar, the app's Android side hands the browser the finger's last spot again on every
-     frame, as a finger that never stops moving would (QuillixNative.selHold, MainActivity / HeldFinger): the
-     browser keeps putting the selection's end under the finger while the note scrolls on every frame. Without that
-     (older Android, other systems) the note moves one step with each update instead, so it never drifts from the finger.
+     instead: while the handle's line is behind a bar (or the keyboard), slow at the edge and faster the deeper it goes.
+     The app never changes the selection during a drag (seen on a phone: the browser then drops the handles and the
+     drag ends); only the browser moves it, with each update from the finger. The note moves one step with each of
+     those updates, so the selection's end, the handle and the magnifier stay on the finger (scrolling at its own pace
+     between updates made them ride up with the text and snap back: a visible bounce). A finger held still sends the
+     browser nothing, so while it rests behind a bar the app's Android side hands the browser its last spot again on
+     every frame (QuillixNative.selHold, MainActivity / HeldFinger) and the updates keep coming; should they not (a
+     step too small to reach the next letter), the note takes a step on its own after a few frames. Without that
+     Android side (older Android, other systems) a resting finger simply waits. Once scrolling, it keeps going until
+     the line is clearly back over the note (no stop-start at the edge). Every step goes the way the finger points:
+     the time between steps is measured on one clock and never comes out negative (an animation frame's time is older
+     than an event's, which once made a step go backwards).
      Letting go (the browser's contextmenu, the moment the finger is lifted) stops it and brings an end hidden behind a
      bar into view. Nothing changes while there is no selection (typing included). */
   selectAssist() {
@@ -310,14 +316,15 @@ const Editor = {
     const free = () => {
       const lo = below().map(b => b.getBoundingClientRect()).filter(r => r.height > 0), vv = window.visualViewport;
       const bottom = Math.min(lo.length ? Math.min(...lo.map(r => r.top)) : innerHeight, vv ? vv.offsetTop + vv.height : innerHeight);
-      return { top: shown(topBar) ? topBar.getBoundingClientRect().bottom : sc.getBoundingClientRect().top, bottom };
+      const tops = [topBar, $('findBar')].filter(e => e && shown(e));
+      return { top: tops.length ? Math.max(...tops.map(e => e.getBoundingClientRect().bottom)) : sc.getBoundingClientRect().top, bottom };
     };
     const measure = () => {   // the bars' heights now (they differ with the keyboard and the mode)
-      ed.style.setProperty('--selT', (shown(topBar) ? Math.round(topBar.getBoundingClientRect().height) : 0) + 'px');
+      ed.style.setProperty('--selT', Math.round([topBar, $('findBar')].filter(e => e && shown(e)).reduce((m, e) => m + e.getBoundingClientRect().height, 0)) + 'px');   // the find bar, when open, too
       ed.style.setProperty('--selB', Math.round(below().reduce((m, b) => m + b.getBoundingClientRect().height, 0)) + 'px');
     };
     new ResizeObserver(() => { if (on) measure(); }).observe(ed);   // the keyboard came or went (page bar shown or hidden)
-    // the finger held behind a bar: the Android side keeps the browser's updates coming; the note scrolls on each frame
+    // the finger held behind a bar: the Android side keeps the browser's updates coming
     const hold = v => {
       if (v === holding) return; holding = v;
       if (window.QuillixNative && QuillixNative.selHold) QuillixNative.selHold(v).then(r => { if (r && typeof r.ok === 'boolean') replays = r.ok; if (v && r && r.ok && !r.finger) stop(); });   // no finger down any more (a late update after letting go)
@@ -325,13 +332,21 @@ const Editor = {
     };
     window.QX_fingerUp = () => stop();   // the Android side saw the finger lift
     const stop = () => { if (drive) cancelAnimationFrame(drive); drive = 0; held = null; hold(false); };
-    const tick = now => {
+    const step = (now, most = Infinity) => {   // one step the way the finger points, for the time since the last step (never negative)
+      const dt = Math.max(0, Math.min(34, now - lastAt)); lastAt = now;
+      if (!held || !dt) return;
+      sc.scrollTop += Math.sign(held.v) * Math.min(Math.abs(held.v) * dt / 1000, most);
+      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), step: Math.round(held.v * dt / 100) / 10, st: Math.round(sc.scrollTop) });
+    };
+    // no update this frame (the step was too small to bring the next line under the finger, so the browser had nothing
+    // to change): a step on its own, but never more than a line and a half past the browser's last update, so a finger
+    // resting without the Android side's repeats only waits
+    const tick = () => {
       drive = 0; if (!on || !held) return;
+      const now = performance.now();
       if (now - held.since > 30000) return stop();   // a lost letting-go never scrolls on forever
-      const dt = Math.min(50, now - lastAt); lastAt = now;
-      const st = sc.scrollTop; sc.scrollTop = st + held.v * dt / 1000;
-      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), held: 1, v: Math.round(held.v), st: Math.round(sc.scrollTop) });
-      if (sc.scrollTop === st) return;   // the start or the end of the note: nothing more to scroll
+      const room = held.L * 1.5 - Math.abs(sc.scrollTop - held.st);
+      if (now - held.at > 20) { if (room > 0.5) step(now, room); else lastAt = now; }   // (waiting: that time is not owed later)
       drive = requestAnimationFrame(tick);
     };
     const layout = v => {
@@ -341,13 +356,20 @@ const Editor = {
       this.keepView(() => ed.classList.toggle('seldrag', v));   // the note does not move on screen
       if (window.QuillixNative && QuillixNative.kbOverlay) QuillixNative.kbOverlay(v);
     };
-    const reveal = () => {   // a selection end hidden behind a bar is brought into view
+    let glide = 0, revealWait = 0;
+    const reveal = () => {   // a selection end hidden behind a bar is brought into view: a short glide (a sudden leap read as a jump)
       const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return;
       const fr = caretRect(s.focusNode, s.focusOffset), f = free(); if (!fr) return;
-      if (fr.bottom > f.bottom - 2) sc.scrollTop += fr.bottom - f.bottom + 24; else if (fr.top < f.top + 2) sc.scrollTop -= f.top - fr.top + 24;
+      const d = fr.bottom > f.bottom - 2 ? fr.bottom - f.bottom + 24 : fr.top < f.top + 2 ? -(f.top - fr.top + 24) : 0;
+      if (!d) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { sc.scrollTop += d; return; }
+      const from = sc.scrollTop, t0 = performance.now();
+      const go = () => { const k = Math.min(1, (performance.now() - t0) / 220); sc.scrollTop = from + d * (1 - Math.pow(1 - k, 3)); glide = k < 1 ? requestAnimationFrame(go) : 0; };
+      cancelAnimationFrame(glide); go();
     };
-    document.addEventListener('contextmenu', () => { stop(); if (on) setTimeout(reveal, 120); }, true);   // the finger lifted
-    document.addEventListener('pointerdown', e => { stop(); if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
+    const calm = () => { clearTimeout(revealWait); cancelAnimationFrame(glide); glide = 0; };   // a new touch: no glide under the finger
+    document.addEventListener('contextmenu', () => { stop(); calm(); if (on) revealWait = setTimeout(reveal, 120); }, true);   // the finger lifted
+    document.addEventListener('pointerdown', e => { stop(); calm(); if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
     document.addEventListener('visibilitychange', stop);
     const phone = window.matchMedia ? matchMedia('(max-width: 760px)') : { matches: true };   // the phone layout: toolbars under the note
     document.addEventListener('selectionchange', () => {
@@ -360,20 +382,20 @@ const Editor = {
       if (!anchor || anchor.n !== s.anchorNode || anchor.o !== s.anchorOffset || now - (this._cmdAt || -1e9) < 700) { anchor = { n: s.anchorNode, o: s.anchorOffset }; stop(); lastAt = now; return; }
       update(s, t, now);
     });
-    // an update from the browser: the end is where the finger is; how deep into a bar sets the pace
+    // an update from the browser: the end is where the finger is; how deep into a bar sets the pace; one step now
     const update = (s, t, now) => {
       const fr = caretRect(s.focusNode, s.focusOffset); if (!fr) return;
       const f = free(), L = Math.max(14, (parseFloat(getComputedStyle(t).lineHeight) || 26) * this.zoom);
       const below = fr.bottom - (f.bottom - L * 0.3), above = (f.top + L * 0.3) - fr.top;   // how far the handle's line is into a bar
-      const v = below > 0 ? Math.min(1400, 180 + below * 14) : above > 0 ? -Math.min(1400, 180 + above * 14) : 0;   // screen px per second
+      const keep = held ? L * 0.8 : 0;   // already scrolling that way: keep on until the line is clearly back over the note
+      const dir = below > -(held && held.v > 0 ? keep : 0) ? 1 : above > -(held && held.v < 0 ? keep : 0) ? -1 : 0;
+      const v = dir > 0 ? Math.min(1400, 180 + Math.max(0, below) * 14) : dir < 0 ? -Math.min(1400, 180 + Math.max(0, above) * 14) : 0;   // screen px per second
       if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), below: Math.round(below), above: Math.round(above), v: Math.round(v), st: Math.round(sc.scrollTop) });
       if (!v) { stop(); lastAt = now; return; }
-      if (!held) held = { since: now };
-      held.v = v; hold(true);
-      if (replays) { if (!drive) { lastAt = now; drive = requestAnimationFrame(tick); } return; }
-      const dt = Math.min(50, now - lastAt); lastAt = now;   // no repeats: one step with this update
-      if (drive) { cancelAnimationFrame(drive); drive = 0; }
-      sc.scrollTop += v * dt / 1000;
+      if (!held || Math.sign(held.v) !== Math.sign(v)) { held = { since: now }; lastAt = now - 16; }   // starting (or turning): a first frame's step
+      held.v = v; held.at = now; held.L = L; hold(true);
+      step(now); held.st = sc.scrollTop;
+      if (!drive) drive = requestAnimationFrame(tick);
     };
   },
   /* Phones, older browsers (the page shown smaller with a scale transform, see zoomOK): dragging a selection handle
@@ -673,9 +695,13 @@ const Editor = {
   tableMenu(kind) {
     const td = this.tblTd; if (!td || !td.isConnected) return;
     const run = op => this.tableOp(op, td), del = { label: 'Delete table', icon: 'trash', danger: true, onClick: () => run('delTable') };
+    const table = td.closest('table'), first = td.parentElement === table.rows[0], isHead = first && [...td.parentElement.cells].every(c => c.tagName === 'TH');
     UI.sheet(kind === 'row' ? 'Row' : 'Column', kind === 'row'
-      ? [{ label: 'Insert row above', icon: 'plus', onClick: () => run('rowAbove') }, { label: 'Insert row below', icon: 'plus', onClick: () => run('rowBelow') }, { label: 'Delete row', icon: 'trash', danger: true, onClick: () => run('delRow') }, { divider: true }, del]
-      : [{ label: 'Insert column left', icon: 'plus', onClick: () => run('colLeft') }, { label: 'Insert column right', icon: 'plus', onClick: () => run('colRight') }, { label: 'Delete column', icon: 'trash', danger: true, onClick: () => run('delCol') }, { divider: true }, del]);
+      ? [{ label: 'Insert row above', icon: 'plus', onClick: () => run('rowAbove') }, { label: 'Insert row below', icon: 'plus', onClick: () => run('rowBelow') },
+        first ? { label: isHead ? 'Make it a normal row' : 'Make it a header row', icon: 'table', onClick: () => Tools.headerRow(table) } : null,
+        { label: 'Delete row', icon: 'trash', danger: true, onClick: () => run('delRow') }, { divider: true }, del].filter(Boolean)
+      : [{ label: 'Sort A to Z', icon: 'sortUp', onClick: () => Tools.sortCol(td, 1) }, { label: 'Sort Z to A', icon: 'sortDown', onClick: () => Tools.sortCol(td, -1) }, { label: 'Total and average', icon: 'sigma', onClick: () => Tools.colTotal(td) }, { divider: true },
+        { label: 'Insert column left', icon: 'plus', onClick: () => run('colLeft') }, { label: 'Insert column right', icon: 'plus', onClick: () => run('colRight') }, { label: 'Delete column', icon: 'trash', danger: true, onClick: () => run('delCol') }, { divider: true }, del]);
   },
   tableTab(td, back) {
     const cells = Array.from(td.closest('table').querySelectorAll('td,th')), i = cells.indexOf(td);
@@ -989,6 +1015,7 @@ const Editor = {
     this.flushText(); this.savedSig = this.sigOf(this.cleanDoc());   // baseline: saving without real changes is skipped
     Nav.hide();
     requestAnimationFrame(() => { if (this.doc === doc) { for (const p of doc.pages) this.fitPage(p); requestAnimationFrame(() => { if (this.doc === doc) Nav.restore(note.id); }); } });   // open where you left off
+    Tools.stopPaint(true); Tools.dirty();
     if (opts.focusTitle) this.$title.focus(); else if (this.mode === 'text' && opts.focusText !== false && !this.hasText()) { const t = this.els.get(this.doc.pages[0].id)?.txt; t && t.focus(); }
   },
   hasInk() { return this.doc.pages.some(p => p.strokes.length); },
@@ -1229,9 +1256,22 @@ const Editor = {
       const cd = e.clipboardData; if (!cd) return;
       const files = Array.from(cd.files || []).filter(f => f.type.startsWith('image/'));
       if (files.length) { e.preventDefault(); for (const f of files) await this.insertImage(f); return; }
-      const html = cd.getData('text/html');
-      if (html) { e.preventDefault(); document.execCommand('insertHTML', false, SAN.clean(html)); this.touch(); }
+      // formatted text from other apps (Markdown, web pages, Word, Excel, Google Docs) as the note's own formatting (js/paste.js)
+      const html = cd.getData('text/html'), text = cd.getData('text/plain'), plain = performance.now() - (this._plainAt || -1e9) < 1500;
+      this._plainAt = 0;
+      const r = Paste.convert(html, text, { plain });
+      if (r.html) {
+        e.preventDefault(); document.execCommand('insertHTML', false, r.html); this.touch();
+        // plain text read as Markdown or a table: one tap puts it back as typed
+        if (r.how === 'markdown' || r.how === 'table') UI.toast(r.how === 'table' ? 'Pasted as a table' : 'Pasted with formatting', 5000, { label: 'Keep as text', fn: () => { document.execCommand('undo'); document.execCommand('insertText', false, text); this.touch(); } });
+      } else if (text) {
+        e.preventDefault();
+        if (/\n/.test(text.replace(/\r?\n$/, ''))) document.execCommand('insertHTML', false, Paste.plainHTML(text.replace(/\r?\n$/, ''))); else document.execCommand('insertText', false, text.replace(/\r?\n$/, ''));
+        this.touch();
+      }
     });
+    txt.addEventListener('copy', e => Paste.copy(e, txt));
+    txt.addEventListener('cut', e => { Paste.copy(e, txt, true); if (e.defaultPrevented) this.touch(); });
     txt.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
     txt.addEventListener('drop', async e => {
       const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => f.type.startsWith('image/'));
@@ -1239,6 +1279,7 @@ const Editor = {
     });
     txt.addEventListener('keydown', e => {
       if (More.slashKey(e)) return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'V' || e.key === 'v')) this._plainAt = performance.now();   // paste as plain text
       if (e.key === 'Backspace' && !e.shiftKey) {
         const s = window.getSelection(), blk = this.closest('h1,h2,h3,blockquote,pre');
         if (blk && s.isCollapsed) { const r = document.createRange(); r.setStart(blk, 0); r.setEnd(s.anchorNode, s.anchorOffset); if (!r.toString().length) { e.preventDefault(); this.normalText(); return; } }
@@ -1321,7 +1362,7 @@ const Editor = {
   buildPageBar() {
     const bar = document.getElementById('pageBar'); const bt = (i, t, f) => h('button.tb', { title: t, 'aria-label': t, html: ico(i, 18), onclick: f });
     bar.append(bt('back', 'Previous page', () => this.goTo(Math.max(0, this.curIndex() - 1))), (this.$pageInfo = h('button.pinfo', { id: 'pageInfo', type: 'button', title: 'All pages', 'aria-label': 'Page number: show all pages', onclick: () => this.pagesOverview() })), h('button.tb', { title: 'Next page', 'aria-label': 'Next page', html: ico('back', 18).replace('<svg', '<svg style="transform:scaleX(-1)"'), onclick: () => this.goTo(Math.min(this.doc.pages.length - 1, this.curIndex() + 1)) }),
-      bt('plus', 'Add page', () => this.addPage()), bt('layers', 'All pages', () => this.pagesOverview()), h('span.grow'),
+      bt('plus', 'Add page', () => this.addPage()), bt('layers', 'All pages', () => this.pagesOverview()), Tools.wcButton(), h('span.grow'),
       bt('zoomOut', 'Zoom out', () => this.zoomStep(-1)),
       // on a computer: a slider for any zoom from 35% to 350% (1% steps with the arrow keys; double-click fits the page)
       ...(this.desk() ? [(this.$zoomRange = h('input.zrange', { type: 'range', min: 35, max: 350, step: 1, value: 100, title: 'Zoom', 'aria-label': 'Zoom',
@@ -1506,7 +1547,7 @@ const Editor = {
 
   /* ================= save ================= */
   ind(t) { const el = document.getElementById('saveInd'); if (el) el.textContent = t; },
-  touch() { this.ind('Editing…'); this.dirty = true; clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save(), 700); },
+  touch() { Tools._total = null; Tools.wcSoon(450); this.ind('Editing…'); this.dirty = true; clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save(), 700); },
   txtHTML(txt) {
     const c = txt.cloneNode(true);
     c.querySelectorAll('img.sel,.sel').forEach(x => x.classList.remove('sel'));

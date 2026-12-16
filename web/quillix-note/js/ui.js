@@ -1,7 +1,10 @@
 /* Quillix Note UI helpers: icons, toast, modal, confirm, prompt, bottom sheet, popup menu. Globals: ICONS, ico, h, UI */
 const ICONS = {
   back: 'M15 18l-6-6 6-6', undo: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3',
-  more: 'M12 5h.01 M12 12h.01 M12 19h.01', plus: 'M12 5v14 M5 12h14', minus: 'M5 12h14',
+  sup: 'M4 8l8 11 M12 8l-8 11 M15.5 5.2a2 2 0 0 1 3.7 1c0 1.2-1.2 2-3.7 4.3h4', sub: 'M4 5l8 11 M12 5l-8 11 M15.5 14.7a2 2 0 0 1 3.7 1c0 1.2-1.2 2-3.7 4.3h4',
+  painter: 'M5 3h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M18 5.5h2v5h-8v3.5 M11 14h2v7h-2z',
+  sortUp: 'M7 20V4 M3 8l4-4 4 4 M13 6h8 M13 12h6 M13 18h4', sortDown: 'M7 4v16 M3 16l4 4 4-4 M13 6h4 M13 12h6 M13 18h8', sigma: 'M18 5H6l6 7-6 7h12',
+  more: 'M12 5h.01 M12 12h.01 M12 19h.01', plus: 'M12 5v14 M5 12h14', minus: 'M5 12h14', up: 'M18 15l-6-6-6 6', down: 'M6 9l6 6 6-6',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3',
   bold: 'M6 4h8a4 4 0 0 1 0 8H6z M6 12h9a4 4 0 0 1 0 8H6z', italic: 'M19 4h-9 M14 20H5 M15 4L9 20',
   underline: 'M6 3v7a6 6 0 0 0 12 0V3 M4 21h16', strike: 'M17 6a5 5 0 0 0-5-2c-3 0-5 1.5-5 4 0 4 10 2 10 6 0 2.5-2 4-5 4a5 5 0 0 1-5-2 M4 12h16',
@@ -71,10 +74,13 @@ function h(sel, attrs, ...kids) {
 }
 
 const UI = {
-  toast(msg, ms = 2400) {
+  /* action: {label, fn} shows a button on the toast (one tap, then it goes) */
+  toast(msg, ms = 2400, action) {
     let t = document.getElementById('toast');
     if (!t) { t = h('div#toast'); document.body.appendChild(t); }
-    t.textContent = msg; t.classList.add('show'); clearTimeout(UI._tt);
+    t.textContent = msg; t.classList.toggle('act', !!action);
+    if (action) t.appendChild(h('button.toast-act', { type: 'button', onpointerdown: e => e.preventDefault(), onclick: () => { t.classList.remove('show'); action.fn(); } }, action.label));
+    t.classList.add('show'); clearTimeout(UI._tt);
     UI._tt = setTimeout(() => t.classList.remove('show'), ms);
   },
   /* let something animate out before it is removed (class .out); it stops counting as open straight away */
