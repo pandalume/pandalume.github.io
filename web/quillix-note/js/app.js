@@ -20,7 +20,7 @@ const App = {
     Editor.autoMath = this.prefs.autoMath !== false;
     this.applyTheme(); Templates.setAppDefault(this.prefs.textColor);
     for (const id of await DB.purgeTrash(30)) Sync.pushDelete(id);
-    this.bind(); Nav.init(); await this.refresh();
+    this.bind(); Nav.init(); Motion.initList(this.$('list')); await this.refresh();
     Boot.after(() => { More.migrate().then(() => this.refresh()).catch(() => { }); More.upgradeIndex(); });   // note indexing waits for the startup screen
     this.view = this.prefs.lastView || 'all';
     this.renderSide(); this.renderList(); Boot.ready();   // the list is drawn: the startup screen can go
@@ -188,12 +188,19 @@ const App = {
   /* ================= list ================= */
   renderList() {
     const L = this.$('list'), items = this.visible();
+    // what is being shown: a change of it redraws at once, the same view animates the notes that changed (js/motion.js)
+    Motion.listWillChange([this.view, this.q, [...this.filters].join(','), this.VIEWS.some(x => x[0] === this.prefs.mode) ? this.prefs.mode : 'grid'].join('|'));
+    // cards that did not change are kept as they are (so they can move), the others are rebuilt
+    // (only what the last redraw put there: a card on its way out is briefly put back by the animation and is not reused)
+    const oldCards = new Map(), oldBits = (this._listNodes || []).filter(c => c.parentNode === L);
+    for (const c of oldBits) if (c.matches('article.card[data-id]')) oldCards.set(c.dataset.id, c);
     // pictures already shown are moved into the new cards as they are, so a redraw never blinks them white while they load again
     this._imgKeep = new Map(); for (const im of L.querySelectorAll('article.card[data-id] .thumb > img')) this._imgKeep.set(im.closest('article').dataset.id, im);
-    L.textContent = '';
+    const bare = el => { const c = el.cloneNode(true); c.removeAttribute('style'); return c.outerHTML; };   // the animation may have left inline styles
+    const nodes = [], keep = el => { const html = bare(el), same = oldBits.find(o => !o.matches('article.card') && bare(o) === html); if (same) oldBits.splice(oldBits.indexOf(same), 1); return same || el; };
     this.$('listTitle').textContent = this.viewTitle(); this.$('btnUp').closest('.titlerow').classList.toggle('has-up', this.view.startsWith('f:')); this.$('list').className = this.VIEWS.some(x => x[0] === this.prefs.mode) ? this.prefs.mode : 'grid';
     const tiles = this.folderTiles(), sub = this.$('listSub'), v = this.view;
-    if (tiles) { L.append(tiles.box); if (items.length) L.append(h('div.lsec', v === 'folders' ? 'Not in a folder' : 'Notes')); }
+    if (tiles) { nodes.push(keep(tiles.box)); if (items.length) nodes.push(keep(h('div.lsec', v === 'folders' ? 'Not in a folder' : 'Notes'))); }
     if (sub) {
       const live = this.notes.filter(n => !n.trashedAt && !n.template), fid = v.startsWith('f:') ? v.slice(2) : null;
       const nf = v === 'folders' ? this.folders.filter(f => !f.parentId).length : fid ? this.folders.filter(f => f.parentId === fid).length : 0;
@@ -204,9 +211,26 @@ const App = {
     const empty = this.$('empty'); empty.classList.toggle('hidden', items.length > 0 || !!(tiles && tiles.n));
     empty.querySelector('p').textContent = this.q ? 'No notes match your search.' : this.view === 'trash' ? 'Trash is empty. Notes here are deleted after 30 days.' : 'No notes here yet. Tap + to create one.';
     this.$('trashBar').classList.toggle('hidden', this.view !== 'trash' || !items.length);
-    for (const n of items) L.append(this.card(n));
+    this._sig = this._sig || new WeakMap();
+    for (const n of items) {
+      const sig = this.cardSig(n), o = oldCards.get(n.id);
+      if (o && this._sig.get(o) === sig) { o.classList.toggle('sel', this.sel.has(n.id)); nodes.push(o); continue; }
+      const c = this.card(n); this._sig.set(c, sig); nodes.push(c);
+    }
+    // put the list in order touching only what changed (a card that stays where it was is not taken out and put back)
+    const keepSet = new Set(nodes);
+    for (const o of oldBits) if (!keepSet.has(o) && o.parentNode === L) o.remove();
+    for (const o of [...L.children]) if (!keepSet.has(o) && !(this._listNodes || []).includes(o) && !o.matches('article.card')) o.remove();   // stray leftovers
+    let ref = L.firstElementChild; const skip = () => { while (ref && !keepSet.has(ref)) ref = ref.nextElementSibling; };
+    for (const n of nodes) { skip(); if (ref === n) { ref = ref.nextElementSibling; continue; } L.insertBefore(n, ref); }
+    this._listNodes = nodes;
     this._imgKeep = null;
     this.renderChips();
+  },
+  cardSig(n) {
+    const f = n.folderId && this.folders.find(x => x.id === n.folderId), r = Reminders.active(n);
+    return [n.title, n.preview, n.thumb, n.cover ? JSON.stringify(n.cover) : '', n.locked, n.pinned, n.shared, n.todo ? n.todo.d + '/' + n.todo.t : '', r ? JSON.stringify(n.reminder) : '',
+      n.hasInk, this.fmtDate(n.modified), f ? f.id + f.color : '', (n.tags || []).join(' '), !!n.trashedAt, this.q].join('\u0001');
   },
   snip(n) {
     const t = More.snippet(n, this.q); if (!t) return null; const el = h('div.snip'); const [a, rest] = t.split('\u0001'); const [m, z] = (rest || '').split('\u0002');
@@ -389,9 +413,14 @@ const App = {
     await this.show(note, doc, key, {});
   },
   async show(note, doc, key, opts) {
-    this.$('home').classList.add('hidden'); history.pushState({ ed: note.id }, '');
-    await Editor.open(note, doc, key, opts); More.queueIndex(); Share.onOpen(note); document.title = (note.title || 'Note') + ' · Quillix Note';
+    const from = this.$('home').classList.contains('hidden') ? null : this.cardEl(note.id) || this.$('fab');
+    await Motion.morph(async () => {
+      this.$('home').classList.add('hidden'); history.pushState({ ed: note.id }, '');
+      await Editor.open(note, doc, key, opts);
+    }, { from, open: true });
+    More.queueIndex(); Share.onOpen(note); document.title = (note.title || 'Note') + ' · Quillix Note';
   },
+  cardEl(id) { return document.querySelector('#list > article.card[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); },
   /* Android back button / gesture: close the top-most thing first, then leave selection, the editor and so on */
   handleBack() {
     if (ColorPicker._pop) { ColorPicker.closePopover(); return true; }
@@ -416,11 +445,13 @@ const App = {
   async closeEditor() {
     if (!Editor.note) return;
     const n = Editor.note, empty = this.editorEmpty();
-    await Editor.close();
-    if (empty) { await DB.deleteNote(n.id); this.notes = this.notes.filter(x => x.id !== n.id); }
-    else if (!n.locked) More.indexLater(n.id);
-    this.$('home').classList.remove('hidden'); document.title = 'Quillix Note';
-    await this.refresh();
+    await Motion.morph(async () => {
+      await Editor.close();
+      if (empty) { await DB.deleteNote(n.id); this.notes = this.notes.filter(x => x.id !== n.id); }
+      else if (!n.locked) More.indexLater(n.id);
+      this.$('home').classList.remove('hidden'); document.title = 'Quillix Note';
+      await this.refresh();
+    }, { from: () => empty ? null : this.cardEl(n.id), open: false });
     if (!empty) More.refreshThumbs();   // a note left open through a theme change catches up its picture (does nothing otherwise)
     if (Sync.configured() && Sync.signedIn() && Date.now() - ((Sync.info() || {}).lastSync || 0) > 60000) this.sync(true);
   },

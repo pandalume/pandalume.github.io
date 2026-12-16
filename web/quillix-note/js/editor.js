@@ -69,7 +69,39 @@ const Editor = {
     for (const id of Object.keys(InkTools.PENS)) if (!this.penCfg[id]) this.penCfg[id] = { color: id === 'highlighter' ? '#fde047' : '#111111', size: InkTools.PENS[id].size, a: 1 };
     this.trackSelection(); this.selectAutoScroll(); this.buildTextBar(); this.buildDrawBar();
     /* phones: while the keyboard is open, hide the page bar so the toolbar sits right above the keyboard like Samsung Notes */
-    let tallest = innerHeight; window.addEventListener('resize', () => { tallest = Math.max(tallest, innerHeight); document.body.classList.toggle('kb', innerHeight < tallest * 0.75); }); this.buildPageBar(); this.bindGestures(); this.bindKeys();
+    /* …and the same while the note runs behind the keyboard (text selected, see selectAssist): the window keeps its full
+       height then, Android tells the keyboard's height (QX_kb) and --kb lifts the toolbars above it */
+    this._tallest = innerHeight;
+    /* With the keyboard's top known (Android tells it once the keyboard is up), the lift is left to the page's own
+       layout: how far the page reaches below the keyboard's top (100vh is the page's height). So the moment the page
+       grows behind the keyboard or shrinks above it (a selection starting or ending), the toolbars and the note move
+       in that very frame; the page's resize event only comes a frame later, and working the lift out there showed one
+       frame of toolbar behind the keyboard each time, and at the end of a note the note jumped. The keyboard's top is
+       a whole number of screen pixels, so the toolbars sit exactly on it. */
+    const kbNow = () => {
+      this._tallest = Math.max(this._tallest, innerHeight);
+      const k = this._kbNative || {}, geo = k.top != null && k.up;
+      let lift = geo ? innerHeight - k.top : k.over && innerHeight >= this._tallest * 0.9 ? k.px : 0;
+      lift = lift > 40 ? Math.floor(lift * devicePixelRatio) / devicePixelRatio : 0;   // never above the keyboard by part of a pixel: the note would show through
+      document.documentElement.style.setProperty('--kb', geo ? `max(0px, 100vh - ${k.top}px)` : lift + 'px');
+      document.body.classList.toggle('kb', innerHeight < this._tallest * 0.75 || lift > 0);
+    };
+    // px: how far the keyboard covers the page now; over: the page runs behind it; top: the keyboard's top, from the page's top; up: it is shown
+    window.QX_kb = (px, over, top, up) => { this._kbNative = { px, over, top: top == null ? null : top, up: up == null ? px > 0 : !!up }; kbNow(); };
+    window.addEventListener('resize', kbNow);
+    /* the keyboard just came up over a caret low in the note: if the browser has not brought the caret into view
+       itself shortly after, the app does (the browser is no longer told of the keyboard on Android 15+) */
+    let lastH = innerHeight, caretWait = 0;
+    window.addEventListener('resize', () => {
+      const kbCame = innerHeight < lastH * 0.9; lastH = innerHeight; if (!kbCame) return;
+      clearTimeout(caretWait); caretWait = setTimeout(() => {
+        const s = getSelection(); if (!s.rangeCount || !s.isCollapsed || !this.$scroll) return;
+        const n = s.focusNode, e = n && (n.nodeType === 3 ? n.parentElement : n); if (!(e && e.closest && e.closest('.txt'))) return;
+        const r = s.getRangeAt(0).getClientRects()[0] || s.getRangeAt(0).getBoundingClientRect(); if (!r || !r.height) return;
+        const bottom = Math.min(this.$scroll.getBoundingClientRect().bottom, innerHeight);   // the toolbars sit under the note
+        if (r.bottom > bottom - 4) this.$scroll.scrollTop += r.bottom - bottom + r.height;
+      }, 250);
+    }); this.buildPageBar(); this.bindGestures(); this.bindKeys();
     $('modeText').onclick = () => this.setMode('text'); $('modeDraw').onclick = () => this.setMode('draw');
     $('btnRead').onclick = () => this.setReading(!this.reading); $('readExit').onclick = () => this.setReading(false);
     $('btnUndo').onclick = () => this.undo(); $('btnRedo').onclick = () => this.redo();
@@ -248,18 +280,126 @@ const Editor = {
       if (t.contains(s.anchorNode) && t.contains(s.focusNode)) { this.lastRange = s.getRangeAt(0).cloneRange(); if (!this._fmtRaf) this._fmtRaf = requestAnimationFrame(() => { this._fmtRaf = 0; this.updateFormatUI(); }); }
     });
   },
-  /* Phones: dragging a selection handle to the bottom (or top) of the note. The browser does not scroll the note while a
-     handle is dragged, and once the finger is past the page area (over the keyboard or a toolbar) it reports a spot at the
-     far side of the note, so the selection jumped up (or down). Changing the selection while the handle is held would make
-     the browser let go of it, so during the drag this only scrolls and paints:
-     - when the moving end reaches the edge of the page area, the note keeps scrolling (faster the longer it is held), and
-       the selection is painted to the last line that came into view;
-     - while the finger is past the edge, the spot the browser reports is ignored (its highlight is hidden);
-     - the finger moving back into the note hands over to the browser again; letting go (the browser then shows its
-       Cut / Copy menu, which raises "contextmenu") sets the selection to what was painted. */
   selectAutoScroll() {
     if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
-    const sc = this.$scroll; let good = null, want = null, mine = null, dir = 0, away = 0, raf = 0, startT = 0, lastT = 0, fx = 0, ourTop = null, since = 0, pull = 0;
+    return this.zoomOK() ? this.selectAssist() : this.selectAutoScrollTf();
+  },
+  /* Phones (page shown with CSS zoom): dragging a selection handle to the bottom or top of the note.
+     Left to itself, the browser scrolls the note whenever the handle goes past the note area, by however far past it
+     is on every touch update - far too fast going down, in fits and starts going up (seen on a phone). So while text is
+     selected, the note runs behind the top bar, the bottom toolbars and (Android 11+) the keyboard, with the bars on
+     top: to the browser the handle is then always over the note, and it never scrolls by itself. The app scrolls
+     instead: while the handle's line is behind a bar (or the keyboard), steadily, slow at the edge and faster the
+     deeper it goes. The app never changes the selection during a drag (seen on a phone: the browser then drops the
+     handles and the drag ends); only the browser moves it, with each update from the finger.
+     A finger held still sends the browser nothing, so the note would pause every time it rests (seen on a phone). So
+     while it is held behind a bar, the app's Android side hands the browser the finger's last spot again on every
+     frame, as a finger that never stops moving would (QuillixNative.selHold, MainActivity / HeldFinger): the
+     browser keeps putting the selection's end under the finger while the note scrolls on every frame. Without that
+     (older Android, other systems) the note moves one step with each update instead, so it never drifts from the finger.
+     Letting go (the browser's contextmenu, the moment the finger is lifted) stops it and brings an end hidden behind a
+     bar into view. Nothing changes while there is no selection (typing included). */
+  selectAssist() {
+    const sc = this.$scroll, ed = this.$ed, $ = id => document.getElementById(id), topBar = $('edBar'), lows = ['textBar', 'drawBar', 'pageBar', 'recBar', 'playBar'].map(id => $(id)).filter(Boolean);
+    let on = false, anchor = null, held = null, drive = 0, lastAt = 0, holding = false, replays = null;   // replays: the Android side can repeat the finger (null: not known yet)
+    const host = n => { const e = n && (n.nodeType === 3 ? n.parentElement : n); return e && e.closest ? e.closest('.txt') : null; };
+    const caretRect = (n, o) => { const r = document.createRange(); try { r.setStart(n, o); r.collapse(true); } catch (e) { return null; } return r.getClientRects()[0] || r.getBoundingClientRect(); };
+    const shown = e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed';
+    // the part of the screen where the note can really be seen (between the bars, above the keyboard)
+    const below = () => { const r = sc.getBoundingClientRect(), mid = (r.top + r.bottom) / 2; return lows.filter(b => shown(b) && b.getBoundingClientRect().top > mid); };   // the bars under the note
+    const free = () => {
+      const lo = below().map(b => b.getBoundingClientRect()).filter(r => r.height > 0), vv = window.visualViewport;
+      const bottom = Math.min(lo.length ? Math.min(...lo.map(r => r.top)) : innerHeight, vv ? vv.offsetTop + vv.height : innerHeight);
+      return { top: shown(topBar) ? topBar.getBoundingClientRect().bottom : sc.getBoundingClientRect().top, bottom };
+    };
+    const measure = () => {   // the bars' heights now (they differ with the keyboard and the mode)
+      ed.style.setProperty('--selT', (shown(topBar) ? Math.round(topBar.getBoundingClientRect().height) : 0) + 'px');
+      ed.style.setProperty('--selB', Math.round(below().reduce((m, b) => m + b.getBoundingClientRect().height, 0)) + 'px');
+    };
+    new ResizeObserver(() => { if (on) measure(); }).observe(ed);   // the keyboard came or went (page bar shown or hidden)
+    // the finger held behind a bar: the Android side keeps the browser's updates coming; the note scrolls on each frame
+    const hold = v => {
+      if (v === holding) return; holding = v;
+      if (window.QuillixNative && QuillixNative.selHold) QuillixNative.selHold(v).then(r => { if (r && typeof r.ok === 'boolean') replays = r.ok; if (v && r && r.ok && !r.finger) stop(); });   // no finger down any more (a late update after letting go)
+      else replays = false;
+    };
+    window.QX_fingerUp = () => stop();   // the Android side saw the finger lift
+    const stop = () => { if (drive) cancelAnimationFrame(drive); drive = 0; held = null; hold(false); };
+    const tick = now => {
+      drive = 0; if (!on || !held) return;
+      if (now - held.since > 30000) return stop();   // a lost letting-go never scrolls on forever
+      const dt = Math.min(50, now - lastAt); lastAt = now;
+      const st = sc.scrollTop; sc.scrollTop = st + held.v * dt / 1000;
+      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), held: 1, v: Math.round(held.v), st: Math.round(sc.scrollTop) });
+      if (sc.scrollTop === st) return;   // the start or the end of the note: nothing more to scroll
+      drive = requestAnimationFrame(tick);
+    };
+    const layout = v => {
+      if (v === on) return; on = v;
+      if (!v) stop();
+      if (v) measure();
+      this.keepView(() => ed.classList.toggle('seldrag', v));   // the note does not move on screen
+      if (window.QuillixNative && QuillixNative.kbOverlay) QuillixNative.kbOverlay(v);
+    };
+    const reveal = () => {   // a selection end hidden behind a bar is brought into view
+      const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return;
+      const fr = caretRect(s.focusNode, s.focusOffset), f = free(); if (!fr) return;
+      if (fr.bottom > f.bottom - 2) sc.scrollTop += fr.bottom - f.bottom + 24; else if (fr.top < f.top + 2) sc.scrollTop -= f.top - fr.top + 24;
+    };
+    document.addEventListener('contextmenu', () => { stop(); if (on) setTimeout(reveal, 120); }, true);   // the finger lifted
+    document.addEventListener('pointerdown', e => { stop(); if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
+    document.addEventListener('visibilitychange', stop);
+    const phone = window.matchMedia ? matchMedia('(max-width: 760px)') : { matches: true };   // the phone layout: toolbars under the note
+    document.addEventListener('selectionchange', () => {
+      const s = getSelection(), t = s.rangeCount && !s.isCollapsed && host(s.anchorNode);
+      const sel = !!(t && host(s.focusNode) === t && this.mode === 'text' && !this.reading && this.note && phone.matches);
+      layout(sel);
+      if (!sel) { anchor = null; stop(); return; }
+      const now = performance.now();
+      // a new selection, or a change the app made itself (a toolbar command): not a handle being dragged
+      if (!anchor || anchor.n !== s.anchorNode || anchor.o !== s.anchorOffset || now - (this._cmdAt || -1e9) < 700) { anchor = { n: s.anchorNode, o: s.anchorOffset }; stop(); lastAt = now; return; }
+      update(s, t, now);
+    });
+    // an update from the browser: the end is where the finger is; how deep into a bar sets the pace
+    const update = (s, t, now) => {
+      const fr = caretRect(s.focusNode, s.focusOffset); if (!fr) return;
+      const f = free(), L = Math.max(14, (parseFloat(getComputedStyle(t).lineHeight) || 26) * this.zoom);
+      const below = fr.bottom - (f.bottom - L * 0.3), above = (f.top + L * 0.3) - fr.top;   // how far the handle's line is into a bar
+      const v = below > 0 ? Math.min(1400, 180 + below * 14) : above > 0 ? -Math.min(1400, 180 + above * 14) : 0;   // screen px per second
+      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), below: Math.round(below), above: Math.round(above), v: Math.round(v), st: Math.round(sc.scrollTop) });
+      if (!v) { stop(); lastAt = now; return; }
+      if (!held) held = { since: now };
+      held.v = v; hold(true);
+      if (replays) { if (!drive) { lastAt = now; drive = requestAnimationFrame(tick); } return; }
+      const dt = Math.min(50, now - lastAt); lastAt = now;   // no repeats: one step with this update
+      if (drive) { cancelAnimationFrame(drive); drive = 0; }
+      sc.scrollTop += v * dt / 1000;
+    };
+  },
+  /* Phones, older browsers (the page shown smaller with a scale transform, see zoomOK): dragging a selection handle
+     past the bottom (or top) of the note. While a handle is dragged, the browser only gets the right spot while the finger is over the note itself. Once
+     the finger is past the note area (over the toolbar, the keyboard or the top bar), the browser forgets that the
+     page is shown smaller than its real size: it works out a spot far away (thousands of pixels up or down) and
+     scrolls the note there. That was the jumping. So:
+     - a spot the browser reports on screen is where the finger is; one off the screen means the finger is past the
+       edge, and where it really is follows from undoing the browser's mistake; the finger moves in small steps, so a
+       reading far from where it just was is skipped unless the next one agrees;
+     - from a couple of lines before the edge until the handle is let go, the selection is painted by the app (same
+       colour) and any scroll the browser makes on its own is undone before it is drawn, so a wrong spot never shows;
+     - with the finger past the edge, the note scrolls after a short pause, slowly at first and faster the longer it
+       is held and the further past the edge, and the selection grows to the last line in view;
+     - moving the finger back over the note hands over to the browser again; letting go (the browser then shows its
+       Cut / Copy menu, which raises "contextmenu") sets the selection to what was painted.
+     Changing the selection while the handle is held would make the browser let go of it, so during the drag this only
+     scrolls and paints (at most once a frame). */
+  selectAutoScrollTf() {
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
+    const sc = this.$scroll, DWELL = 220;
+    let good = null, want = null, mine = null, fix = null;
+    // away: the finger is past the bottom (1) or top (-1) edge; hoverY: the finger is back over the note but the
+    // browser's spot is still wrong (paint to that line, no scrolling); painted: the app paints the selection;
+    // ourTop: the scroll position the app keeps while it is in charge
+    let away = 0, hoverY = null, painted = false, raf = 0, awayT = 0, lastT = 0, since = 0, ourTop = null, fx = 0, keepUntil = 0, dragAt = -1e9, fest = null, pend = null, pull = 0;
     const host = n => { const e = n && (n.nodeType === 3 ? n.parentElement : n); return e && e.closest ? e.closest('.txt') : null; };
     const caretRect = (n, o) => {
       const r = document.createRange(); try { r.setStart(n, o); r.collapse(true); } catch (e) { return null; }
@@ -267,48 +407,70 @@ const Editor = {
       if (!b) { const e = n.nodeType === 3 ? n.parentElement : (n.childNodes[Math.min(o, n.childNodes.length - 1)] || n); b = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; }
       return b;
     };
-    const zone = t => Math.max(22, 1.3 * (parseFloat(getComputedStyle(t).lineHeight) || 32) * this.zoom);
+    // the part of the note that is really on screen (the keyboard can cover the bottom of it)
+    const view = () => { const r = sc.getBoundingClientRect(), vv = window.visualViewport, vb = vv ? vv.offsetTop + vv.height : innerHeight; return { top: r.top, bottom: Math.min(r.bottom, vb), left: r.left, right: r.right }; };
+    const line = t => Math.max(16, (parseFloat(getComputedStyle(t).lineHeight) || 32) * this.zoom);
     const HL = window.CSS && CSS.highlights && window.Highlight ? CSS.highlights : null;
     const paint = () => {
-      const on = !!(dir && good && want); this.$ed.classList.toggle('sel-away', on && !!away && !!HL);
+      const on = !!(HL && painted && good && want); this.$ed.classList.toggle('sel-away', on);
       if (!HL) return; if (!on) { HL.delete('qx-sel'); return; }
       try { const r = document.createRange(); r.setStart(good.an, good.ao); r.setEnd(want.fn, want.fo); if (r.collapsed) { r.setStart(want.fn, want.fo); r.setEnd(good.an, good.ao); } HL.set('qx-sel', new Highlight(r)); } catch (e) { HL.delete('qx-sel'); }
     };
+    const setTop = y => { sc.scrollTop = y; ourTop = sc.scrollTop; };
+    // any scroll the browser makes on its own while the app is in charge is undone before it is drawn; so is a leap
+    // of most of a screen in the middle of a drag (a finger moved off the note in one go)
+    sc.addEventListener('scroll', () => {
+      const now = performance.now(), base = ourTop != null ? ourTop : good && good.st; if (base == null) return;
+      const d = Math.abs(sc.scrollTop - base);
+      if ((painted || now < keepUntil) ? d > 0.5 : (now - dragAt < 400 && d > sc.clientHeight * 0.8)) { sc.scrollTop = base; ourTop = base; }
+    }, { passive: true });
     // the browser puts its own (wrong) end in place just after it raises "contextmenu", so the selection is set a moment
     // later, and once more if the browser's spot arrives later still
-    let fix = null;
     const applyFix = () => { if (!fix) return; const f = fix; mine = f; try { getSelection().setBaseAndExtent(f.an, f.ao, f.fn, f.fo); } catch (e) { mine = null; } };
+    const halt = () => { away = 0; hoverY = null; if (raf) cancelAnimationFrame(raf); raf = 0; lastT = 0; };
     const end = apply => {
-      if (apply && good && want) { fix = { an: good.an, ao: good.ao, fn: want.fn, fo: want.fo, until: performance.now() + 700 }; setTimeout(applyFix, 90); }
-      dir = 0; away = 0; ourTop = null; if (raf) cancelAnimationFrame(raf); raf = 0;
-      if (!fix) paint(); else { this.$ed.classList.add('sel-away'); setTimeout(() => { if (!dir) { this.$ed.classList.remove('sel-away'); if (HL) HL.delete('qx-sel'); } }, 160); }
+      const fixIt = apply && (away || hoverY != null) && good && want;
+      halt(); painted = false; fest = null; pend = null;
+      if (fixIt) {
+        fix = { an: good.an, ao: good.ao, fn: want.fn, fo: want.fo, until: performance.now() + 700 }; setTimeout(applyFix, 90); keepUntil = performance.now() + 450;
+        // the app's painting stays until the selection has been set
+        this.$ed.classList.add('sel-away'); setTimeout(() => { if (!painted) { this.$ed.classList.remove('sel-away'); if (HL) HL.delete('qx-sel'); ourTop = null; } }, 160);
+      } else { paint(); ourTop = null; }
+    };
+    // the moving end at line y (the last or first line in view when past the edge), but never a point outside the
+    // note's text: there the browser answers with a spot somewhere else in the note
+    const spotAt = () => {
+      const v = view(), H = host(good.an), first = H && (H.firstElementChild || H), last = H && (H.lastElementChild || H); if (!H) return;
+      const lo = first.getBoundingClientRect().top + 2, hi = last.getBoundingClientRect().bottom - 2;
+      const hr = H.getBoundingClientRect(), x = Math.max(hr.left + 2, Math.min(hr.right - 2, fx, v.right - 4));
+      const want0 = hoverY != null ? hoverY : away > 0 ? v.bottom - 3 : v.top + 3;
+      const y = Math.max(lo, Math.min(hi, Math.max(v.top + 3, Math.min(v.bottom - 3, want0)))), el = document.elementFromPoint(x, y);
+      const c = el && H.contains(el) && document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+      if (c && host(c.startContainer) === H) want = { fn: c.startContainer, fo: c.startOffset };
+      else if (away > 0 && y >= hi - 1) { const e = document.createRange(); e.selectNodeContents(last); e.collapse(false); want = { fn: e.endContainer, fo: e.endOffset }; }
     };
     const step = now => {
-      raf = 0; if (!dir || !good) return;
+      raf = 0; if (!good || !(away || hoverY != null)) return;
       if (now - since > 20000) return end(true);   // safety: never scroll on and on
       const dt = lastT ? Math.min(50, now - lastT) : 16; lastT = now;
-      const v = Math.min(1200, 240 + (now - startT) * 0.3 + Math.min(pull, 150) * 3);   // screen px per second: faster the longer it is held and the further past the edge
-      // carry on from our own position: a jump the browser made on its own (towards a wrong spot) is undone here
-      const before = ourTop != null ? ourTop : sc.scrollTop; sc.scrollTop = before + dir * v * dt / 1000; ourTop = sc.scrollTop;
-      // the last (or first) line in view, but never a point outside the note's text: there the browser answers with a
-      // spot somewhere else in the note
-      const r = sc.getBoundingClientRect(), H = host(good.an), first = H && (H.firstElementChild || H), last = H && (H.lastElementChild || H);
-      if (H) {
-        const lo = first.getBoundingClientRect().top + 2, hi = last.getBoundingClientRect().bottom - 2;
-        const hr = H.getBoundingClientRect(), x = Math.max(hr.left + 2, Math.min(hr.right - 2, fx));
-        const y = Math.max(lo, Math.min(hi, dir > 0 ? r.bottom - 3 : r.top + 3)), el = document.elementFromPoint(x, y);
-        const c = el && H.contains(el) && document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
-        if (c && host(c.startContainer) === H) want = { fn: c.startContainer, fo: c.startOffset };
-        else if (dir > 0 && y >= hi - 1) { const e = document.createRange(); e.selectNodeContents(last); e.collapse(false); want = { fn: e.endContainer, fo: e.endOffset }; }
-      }
-      paint();
-      if (sc.scrollTop !== before) raf = requestAnimationFrame(step);   // at the very end (or start) it waits for the finger
+      const held = now - awayT, before = ourTop != null ? ourTop : sc.scrollTop;
+      // screen px per second: faster the longer it is held and the further past the edge
+      if (away && hoverY == null && held > DWELL) setTop(before + away * Math.min(1200, 240 + (held - DWELL) * 0.35 + Math.min(pull, 120) * 4) * dt / 1000);
+      spotAt(); paint();
+      if (away && hoverY == null && (held <= DWELL || sc.scrollTop !== before)) raf = requestAnimationFrame(step);   // at the very end (or start) it waits for the finger
     };
-    const go = d => { if (dir !== d) { dir = d; startT = since = performance.now(); lastT = 0; } if (!raf) raf = requestAnimationFrame(step); };
+    const takeOver = () => { painted = true; if (ourTop == null) ourTop = good.st; };
+    const goAway = (d, y) => {
+      takeOver();
+      if (away !== d || (y == null) !== (hoverY == null)) { awayT = since = performance.now(); lastT = 0; }   // the pause starts again
+      away = d; hoverY = y;
+      if (!want) want = { fn: good.fn, fo: good.fo };
+      if (!raf) raf = requestAnimationFrame(step);
+    };
     // letting go of the handle: the browser shows its Cut / Copy menu
-    document.addEventListener('contextmenu', () => { if (dir) end(true); }, true);
+    document.addEventListener('contextmenu', () => { if (painted) end(true); }, true);
     // a new touch means the drag is over
-    document.addEventListener('touchstart', () => { if (dir) end(!!away); }, true);
+    document.addEventListener('touchstart', () => { if (painted) end(!!(away || hoverY != null)); }, true);
     // taps outside the text (toolbar buttons, panels): the selection changes that follow are the app's own
     document.addEventListener('pointerdown', e => { if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
     document.addEventListener('selectionchange', () => {
@@ -316,51 +478,62 @@ const Editor = {
       if (mine && s.anchorNode === mine.an && s.anchorOffset === mine.ao && s.focusNode === mine.fn && s.focusOffset === mine.fo) { mine = null; good = null; want = null; return; }   // our own change
       mine = null;
       // a change the app made itself (text size, bold, colour…, or just after a toolbar tap) is not a handle being dragged
-      if (performance.now() - (this._cmdAt || -1e9) < 700) { good = null; want = null; if (dir) end(false); return; }
+      if (performance.now() - (this._cmdAt || -1e9) < 700) { good = null; want = null; if (painted) end(false); return; }
       if (fix) { if (performance.now() < fix.until && s.anchorNode === fix.an && s.anchorOffset === fix.ao) { setTimeout(applyFix, 0); return; } fix = null; }
       const t = s.rangeCount && !s.isCollapsed && host(s.anchorNode);
-      if (!t || host(s.focusNode) !== t || this.mode !== 'text' || this.reading) { good = null; want = null; if (dir) end(false); return; }
-      const r = sc.getBoundingClientRect(), z = zone(t), fr = caretRect(s.focusNode, s.focusOffset); if (!fr) return;
+      if (!t || host(s.focusNode) !== t || this.mode !== 'text' || this.reading) { good = null; want = null; if (painted) end(false); return; }
+      const fr = caretRect(s.focusNode, s.focusOffset); if (!fr) return;
+      const v = view(), L = line(t), snap = top => ({ an: s.anchorNode, ao: s.anchorOffset, fn: s.focusNode, fo: s.focusOffset, fc: top, st: sc.scrollTop });
       const same = good && good.an === s.anchorNode && good.ao === s.anchorOffset;
+      if (!same) {   // a new selection (a long-press, or the other handle taken): start afresh
+        if (painted) end(false);
+        good = snap(fr.top); want = { fn: s.focusNode, fo: s.focusOffset }; fx = fr.left; fest = fr.top; pend = null; return;
+      }
+      dragAt = performance.now();
+      // where the browser's spot is, as it was before any scroll the browser made towards it
+      const base = ourTop != null ? ourTop : good.st, shift = sc.scrollTop - base;
+      const top = fr.top + shift, bot = fr.bottom + shift;
+      // The two readings of the spot: A, the finger is there; B, the browser made its mistake and the finger is at B.
+      // The mistake only happens once the finger is off the note area, so a spot off the screen is never taken as
+      // the finger itself: B is. A spot on the screen is the finger, unless B (off the note) fits the finger's path
+      // better - near the start of a note the mistaken spot can land on the screen.
       const pe = this.doc.pages.map(p => this.els.get(p.id)).find(x => x && x.txt === t), uz = pe ? this.unitScale(pe) : 1;
-      if (same && pe) {
-        // Once the finger is outside the note area (over the keyboard, a toolbar or the header), the browser works out the
-        // spot as if the page were not zoomed: the spot it reports is where the finger really is, times the zoom. So each
-        // report is either the finger's place (only possible inside the view) or the report divided by the zoom; a finger
-        // moves in small steps, so whichever is closer to where it just was is right. The browser also scrolls towards
-        // that spot before this runs, so everything is measured as it was before that scroll.
-        const exp = ourTop != null ? ourTop : good.st, shift = sc.scrollTop - exp, top0 = pe.el.getBoundingClientRect().top + shift;
-        // (positions on screen, so a finger held still stays put while the note scrolls under it)
-        const T = (fr.top + shift - top0) / uz, Ac = fr.top + shift, A = Ac >= r.top - 2 && Ac <= r.bottom + 2 ? Ac : null, B = top0 + T;
-        const useB = (A == null || Math.abs(B - good.fc) < Math.abs(A - good.fc)) && (A == null || Math.abs(A - B) > z * 2);
-        if (useB) {
-          const d = B > r.bottom - z ? 1 : B < r.top + z ? -1 : 0; good.fc = B;
-          if (!d) return;   // can't be: a finger inside the view gets its real spot; ignore it
-          away = d; pull = d > 0 ? Math.max(0, B - (r.bottom - z)) : Math.max(0, r.top + z - B);   // how far past the edge, in screen px
-          if (shift) sc.scrollTop = exp;   // undo the browser's scroll towards the wrong spot
-          if (!want) want = { fn: good.fn, fo: good.fo };
-          go(d); paint(); return;
-        }
+      const top0 = pe ? pe.el.getBoundingClientRect().top + shift : top, B = top0 + (top - top0) / uz;
+      const inA = bot > v.top - 2 && top < v.bottom + 2, outB = B > v.bottom || B < v.top, est = fest != null ? fest : good.fc;
+      let at, inside;
+      if (inA && (!outB || Math.abs(top - est) <= Math.abs(B - est))) { at = top; inside = true; }
+      else { at = B; inside = false; }   // off the note: past the edge; or over it while the browser is still wrong
+      // Now and then the browser's spot is wrong twice over (seen on a phone: the finger below the note, both readings
+      // far above). The finger moves in small steps, so a reading off the note far from where the finger just was is
+      // skipped; two such readings in a row that agree are taken (a quick finger, or a wrong estimate to recover from).
+      const H = v.bottom - v.top, far = !inside && Math.abs(at - est) > Math.max(200, H * 0.4);
+      const agrees = pend != null && Math.abs(at - pend) < Math.max(60, H * 0.12);
+      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(dragAt), A: Math.round(top), B: Math.round(B), est: Math.round(est), at: Math.round(at), inside, skip: far && !agrees, away, hov: hoverY != null, st: Math.round(sc.scrollTop) });
+      if (far && !agrees) { pend = at; if (shift) sc.scrollTop = base; if (painted) paint(); return; }
+      pend = null; fest = at;
+      if (!inside) {
+        // the browser's spot is not used, and its scroll towards it is undone
+        takeOver(); if (sc.scrollTop !== ourTop) sc.scrollTop = ourTop;
+        if (at > v.bottom || at < v.top) { pull = at > v.bottom ? at - v.bottom : v.top - at; goAway(at > v.bottom ? 1 : -1, null); }
+        else { pull = 0; goAway(at > (v.top + v.bottom) / 2 ? 1 : -1, at); }
+        return;
       }
-      // The finger is on the page, so the browser's spot is right. During a drag the browser also scrolls a little
-      // towards it, which made the view jump back; our place is kept instead.
-      const exp = good ? (ourTop != null ? ourTop : good.st) : sc.scrollTop, sh = same ? sc.scrollTop - exp : 0;
-      if (sh && (dir || away)) sc.scrollTop = exp;
-      const top = fr.top + sh, bot = fr.bottom + sh;   // where the spot was before that scroll
-      // Once scrolling, the edge strip is twice as wide to leave: a finger resting on the toolbar line no longer flips
-      // between scrolling and not, many times a second.
-      const zl = dir ? z * 2 : z, edge = bot > r.bottom - zl ? 1 : top < r.top + zl ? -1 : 0;
-      if (same && dir && edge === dir && want) {
-        // still at the edge in the way we are scrolling: the browser's spot is a line or two behind what is already
-        // selected, so the selection is not cut back; it carries on growing as the note scrolls
-        const before = (aN, aO, bN, bO) => { try { const x = document.createRange(), y = document.createRange(); x.setStart(aN, aO); y.setStart(bN, bO); return x.compareBoundaryPoints(Range.START_TO_START, y) < 0; } catch (e) { return false; } };
-        if (dir > 0 ? before(want.fn, want.fo, s.focusNode, s.focusOffset) : before(s.focusNode, s.focusOffset, want.fn, want.fo)) want = { fn: s.focusNode, fo: s.focusOffset };
-        away = dir; good.fc = top; pull = 0; paint(); return;
+      // the finger is on the note, so the browser's spot is right; a small scroll the browser makes towards it is kept
+      // in the middle of the note, and undone once the app is in charge
+      let ty = top, by = bot; if (shift) { if (painted) sc.scrollTop = ourTop; else { ty = fr.top; by = fr.bottom; } }
+      if (away && hoverY == null) {
+        // back from past the edge: while the finger rests on the edge line the spot trails a line behind what is
+        // already selected, so the selection is not cut back then
+        const atEdge = away > 0 ? by > v.bottom - L * 1.2 : ty < v.top + L * 1.2;
+        const behind = (aN, aO, bN, bO) => { try { const x = document.createRange(), y = document.createRange(); x.setStart(aN, aO); y.setStart(bN, bO); return x.compareBoundaryPoints(Range.START_TO_START, y) < 0; } catch (e) { return false; } };
+        if (atEdge && want && (away > 0 ? behind(s.focusNode, s.focusOffset, want.fn, want.fo) : behind(want.fn, want.fo, s.focusNode, s.focusOffset))) { paint(); return; }
       }
-      away = 0;
-      good = { an: s.anchorNode, ao: s.anchorOffset, fn: s.focusNode, fo: s.focusOffset, edge, st: sc.scrollTop, fc: top }; want = { fn: s.focusNode, fo: s.focusOffset }; pull = 0;
-      fx = Math.max(r.left + 4, Math.min(r.right - 4, fr.left));
-      if (edge && same) go(edge); else if (dir) { dir = 0; ourTop = null; paint(); }
+      halt();
+      good = snap(ty); if (painted) good.st = ourTop; want = { fn: s.focusNode, fo: s.focusOffset }; fx = Math.max(v.left + 4, Math.min(v.right - 4, fr.left));
+      // close to an edge: the finger may leave the note with the next move, so the app takes over the painting now (it
+      // looks the same) and keeps the view where it is, until the handle is let go
+      if (by > v.bottom - L * 2 || ty < v.top + L * 2) takeOver();
+      paint();
     });
   },
   restoreSel(t) {
@@ -373,7 +546,9 @@ const Editor = {
      selection. The paragraph at the top of the screen stays where it was instead. */
   keepView(fn) {
     const sc = this.$scroll, r = sc.getBoundingClientRect(), sl = sc.scrollLeft, st = sc.scrollTop;
-    let a = document.elementFromPoint(r.left + r.width / 2, r.top + 8), t = a && a.closest && a.closest('.txt');
+    // the first line in view (with text selected the note runs behind the top bar: look below it)
+    const tb = document.getElementById('edBar'), y = Math.max(r.top, tb && tb.offsetParent ? tb.getBoundingClientRect().bottom : r.top) + 8;
+    let a = (document.elementsFromPoint ? document.elementsFromPoint(r.left + r.width / 2, y) : [document.elementFromPoint(r.left + r.width / 2, y)]).find(e => e && e.closest && e.closest('.txt')), t = a && a.closest('.txt');
     if (t) while (a && a.parentElement !== t) a = a.parentElement; else a = null;   // the paragraph itself survives formatting
     const y0 = a ? a.getBoundingClientRect().top : 0, gen = this._viewGen = (this._viewGen || 0) + 1;
     try { return fn(); } finally {
@@ -1194,13 +1369,30 @@ const Editor = {
     this.zoom = z; this.applyZoom(live);
     const left = Math.max(0, (cw - this._dims.w * z) / 2);   // the page column is centred while narrower than the view
     sc.scrollLeft = sx * z + left - nx; sc.scrollTop = sy * z + top - ny;
-    clearTimeout(this._zt); this._zt = setTimeout(() => { this.$pages.style.setProperty('--z', this.zoom); this.layers.forEach(l => l.setSize(l.H)); for (const [, e] of this.els) this.styleFor(e.page); this.updatePageInfo(); }, 220);
+    clearTimeout(this._zt); this._zt = setTimeout(() => { if (this._z0 != null) this.applyZoom(); this.$pages.style.setProperty('--z', this.zoom); this.layers.forEach(l => l.setSize(l.H)); for (const [, e] of this.els) this.styleFor(e.page); this.updatePageInfo(); }, 220);
     this._zoomAt = performance.now();
     if (live) this.showZoom(z); else this.updatePageInfo();
   },
+  /* Does this browser do CSS zoom the standard way (sizes and positions on screen as with a scale transform)?
+     Current Chromium (128+, so Android's WebView and the Windows app) and Firefox do; older ones keep the transform. */
+  zoomOK() {
+    if (this._zoomOK == null) {
+      let ok = false;
+      if (window.__qxNoZoom) return (this._zoomOK = false);   // tests: run as an older browser
+      try { const o = document.createElement('div'), i = document.createElement('div'); o.style.cssText = 'position:absolute;left:-9999px;top:0;width:200px;zoom:0.5'; i.style.height = '100px'; o.append(i); document.body.append(o); ok = Math.abs(i.getBoundingClientRect().height - 50) < 1 && i.offsetHeight === 100 && o.offsetHeight === 100; o.remove(); } catch (e) {}
+      this._zoomOK = ok;
+    }
+    return this._zoomOK;
+  },
+  /* The page is shown at the zoom with CSS zoom where it works the standard way: with a scale transform the browser
+     lost track of where a selection handle was once it was dragged off the note area (it picked a spot thousands of
+     pixels away and jumped there). Text lays out the same either way. During a two-finger pinch the change from the
+     zoom at the start of the pinch is a transform (cheap, every frame); it becomes zoom again when the fingers rest. */
   applyZoom(live) {
     const z = this.zoom; if (!live) this.$pages.style.setProperty('--z', z);
-    this.$pages.style.transform = `scale(${z})`;
+    if (!this.zoomOK()) this.$pages.style.transform = `scale(${z})`;
+    else if (live) { if (this._z0 == null) this._z0 = parseFloat(this.$pages.style.zoom) || 1; this.$pages.style.transform = `scale(${z / this._z0})`; }
+    else { this._z0 = null; this.$pages.style.zoom = z; this.$pages.style.transform = ''; }
     const d = (live && this._dims) || (this._dims = { w: this.hMode ? this.$pages.offsetWidth : this.maxW(), h: this.$pages.offsetHeight });
     this.$sizer.style.width = d.w * z + 'px'; this.$sizer.style.height = d.h * z + 'px';
   },
@@ -1592,11 +1784,12 @@ const Editor = {
     this.pBtn = h('button.tb', { onclick: () => (this.audio.paused ? this.audio.play() : this.audio.pause()) });
     this.pSeek = h('input', { type: 'range', min: 0, max: 1000, value: 0, oninput: e => { const d = this.durSec(); if (d) { this.audio.currentTime = e.target.value / 1000 * d; this.audioTick(true); } } });
     this.pTicks = h('div.ticks'); const seekWrap = h('div.seekwrap', this.pSeek, this.pTicks);
+    this.waveform(seekWrap);
     this.pTime = h('span.rt', '0:00');
     const speeds = [1, 1.25, 1.5, 2, 0.75, 0.5]; let si = 0;
     const sp = h('button.tb.txt-btn', { text: '1x', onclick: () => { si = (si + 1) % speeds.length; this.audio.playbackRate = speeds[si]; sp.textContent = speeds[si] + 'x'; } });
     const jump = h('button.tb' + (this.seekMode ? '.on' : ''), { title: 'Tap your writing to jump to that moment', html: ico('pen', 18), onclick: e => { this.seekMode = !this.seekMode; e.currentTarget.classList.toggle('on', this.seekMode); this.setMode(this.mode); UI.toast(this.seekMode ? 'Tap handwriting to jump to it in the recording' : 'Jump mode off'); } });
-    P.append(this.pBtn, h('span.pname', this.curRec.name), seekWrap, this.pTime, sp, h('button.tb', { title: 'Bookmarks', 'aria-label': 'Bookmarks', html: ico('bookmark', 18), onclick: () => this.marksDialog() }), this.hasSync ? jump : null, h('button.tb', { title: 'Close', html: ico('x', 18), onclick: () => this.closePlayer() }));
+    P.append(...[this.pBtn, h('span.pname', this.curRec.name), seekWrap, this.pTime, sp, h('button.tb', { title: 'Bookmarks', 'aria-label': 'Bookmarks', html: ico('bookmark', 18), onclick: () => this.marksDialog() }), this.hasSync ? jump : null, h('button.tb', { title: 'Close', html: ico('x', 18), onclick: () => this.closePlayer() })].filter(Boolean));   // (an empty slot used to show up as the word "null")
     this.playUI(); this.drawTicks();
   },
   drawTicks() {
@@ -1626,7 +1819,25 @@ const Editor = {
     for (const s of page.strokes) { if (!this.linked(s)) continue; for (const p of s.pts) { const d = Math.hypot(p[0] - pt[0], p[1] - pt[1]); if (d < bd) { bd = d; best = s; } } }
     if (best) { this.audio.currentTime = best.rt / 1000; this.audio.play(); this.audioTick(true); } else UI.toast('No linked writing here');
   },
+  /* The recording's waveform behind the slider (wavesurfer.js, vendor/wavesurfer.min.js). It draws from the same audio
+     the player uses (no second copy plays), in the theme's colours: played part in the accent colour, the rest muted.
+     Recordings longer than 45 minutes keep the plain slider (the whole file would have to be decoded on the phone). */
+  waveform(wrap) {
+    this.dropWave();
+    const rec = this.curRec;
+    if (!window.WaveSurfer || !rec || (rec.dur || 0) > 45 * 60000) return;
+    const box = h('div.wave'), cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+    wrap.prepend(box); wrap.classList.add('has-wave');
+    const off = () => { wrap.classList.remove('has-wave'); box.remove(); this.dropWave(); };   // could not draw: plain slider
+    try {
+      this.wave = WaveSurfer.create({ container: box, media: this.audio, height: 30, barWidth: 2, barGap: 1, barRadius: 2, normalize: true,
+        interact: false, cursorWidth: 0, waveColor: col('--muted') || '#9d9ba6', progressColor: col('--accent') || '#b8a4ff' });
+      this.wave.on('error', off);
+    } catch (e) { off(); }
+  },
+  dropWave() { if (this.wave) { try { this.wave.destroy(); } catch (e) { /* already gone */ } this.wave = null; } },
   closePlayer(quiet) {
+    this.dropWave();
     if (this.$play) { this.$play.classList.add('hidden'); this.$play.textContent = ''; }
     this.audio.pause(); this.seekMode = false; this.syncLimit = null; this.syncRec = null; this.pSeek = null;
     if (!quiet && this.layers.length) { this.layers.forEach(l => l.render()); this.setMode(this.mode); }

@@ -45,10 +45,16 @@ const Nav = {
     const vh = sc.clientHeight, top = sc.scrollTop, max = sc.scrollHeight - vh;
     if (!Editor.note || max < vh * 0.6 || top < vh * 0.5) return false;          // short note, or still near the top
     this.$down.classList.toggle('gone', top > max - vh * 0.5);                     // near the end: only "go to top"
-    const ed = sc.parentElement.getBoundingClientRect(), r = sc.getBoundingClientRect();
+    const ed = sc.parentElement.getBoundingClientRect(), r = this.seen(sc);
     this.$jump.style.setProperty('--jb-bottom', Math.max(0, ed.bottom - r.bottom) + 14 + 'px');
     this.$jump.style.setProperty('--jb-right', (sc.offsetWidth - sc.clientWidth) + 12 + 'px');
     return true;
+  },
+  /* the part of the note really in view: with text selected the note runs behind the bars (Editor.selectAssist) */
+  seen(sc) {
+    const r = sc.getBoundingClientRect(), $ = id => document.getElementById(id), up = $('edBar');
+    const mid = (r.top + r.bottom) / 2, lows = ['textBar', 'drawBar', 'pageBar', 'recBar', 'playBar'].map($).filter(e => e && e.offsetParent).map(e => e.getBoundingClientRect().top).filter(y => y > mid);   // bars below (on a wide screen the toolbar is at the top)
+    return { top: Math.max(r.top, up && up.offsetParent ? up.getBoundingClientRect().bottom : r.top), bottom: Math.min(r.bottom, ...lows) };
   },
   placeList(list) { return !document.getElementById('home').classList.contains('hidden') && list.scrollTop > list.clientHeight * 1.5; },
   /* long jumps leap most of the way at once and glide only the last screen, so even a very long note takes a moment */
@@ -95,7 +101,7 @@ const Nav = {
       const sc = Editor.$scroll, id = Editor.note.id, m = this.places();
       if (sc.scrollTop < sc.clientHeight * 0.3) delete m[id];
       else {
-        const sr = sc.getBoundingClientRect(); let at = null;
+        const sr = this.seen(sc); let at = null;
         Editor.doc.pages.forEach((p, i) => { const e = Editor.els.get(p.id); if (!e || at) return; const r = e.el.getBoundingClientRect(); if (r.bottom > sr.top) at = { i, f: Math.max(0, Math.min(1, (sr.top - r.top) / (r.height || 1))) }; });
         if (at) m[id] = { i: at.i, f: +at.f.toFixed(4), t: Date.now() };
       }
@@ -106,7 +112,7 @@ const Nav = {
   restore(id) {
     const at = this.places()[id]; if (!at || !Editor.note || Editor.note.id !== id) return;
     const p = Editor.doc.pages[Math.min(at.i, Editor.doc.pages.length - 1)], e = p && Editor.els.get(p.id); if (!e) return;
-    const sc = Editor.$scroll, sr = sc.getBoundingClientRect(), r = e.el.getBoundingClientRect(); Editor._viewGen = (Editor._viewGen || 0) + 1;
+    const sc = Editor.$scroll, sr = this.seen(sc), r = e.el.getBoundingClientRect(); Editor._viewGen = (Editor._viewGen || 0) + 1;
     sc.scrollTop += (r.top - sr.top) + at.f * r.height;
   },
   forget(id) { try { const m = this.places(); if (m[id]) { delete m[id]; localStorage.setItem(this.KEY(), JSON.stringify(m)); } } catch (e) { } }

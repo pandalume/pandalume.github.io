@@ -33,6 +33,9 @@ if (!window.Boot) { var bt = document.getElementById('boot'); if (bt) bt.remove(
     onIntent: function (cb) { try { P.addListener('intent', cb); } catch (e) { /* older build */ } },
     /* version for About and the update check: {name, code} */
     appInfo: function () { return P.appInfo(); },
+    /* while text is selected the note runs behind the keyboard (Editor.selectAssist); resolves {ok} (Android 11+) */
+    kbOverlay: function (on) { return P.kbOverlay({ on: !!on }).catch(function () { return { ok: false }; }); },
+    selHold: function (on) { return P.selHold({ on: !!on }).catch(function () { return { ok: false }; }); },
     /* handwriting to text with Google ML Kit on the phone: payload is JSON {lang, download, lines}; resolves to the text */
     recognizeInk: function (payload) { return P.recognizeInk({ data: payload }).then(function (r) { return (r && r.text) || ''; }, function (e) { throw new Error(e && e.message || String(e)); }); },
     inkModels: function () { return P.inkModels(); },
