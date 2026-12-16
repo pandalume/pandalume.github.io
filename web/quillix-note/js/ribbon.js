@@ -1,0 +1,200 @@
+/* Phones: the text toolbar no longer scrolls sideways. It keeps a few pinned tools (the first six of the toolbar's order,
+   Customise toolbar changes them) and an "All tools" button at its right end that opens the ribbon: a see-through card
+   over the note with every tool in labelled rows. A tool with its own options opens its card in front of the ribbon.
+   Nothing here takes focus, so selected text stays selected and the keyboard stays up. A tap outside closes the top
+   card first (a tool's own card, then the ribbon) and only that: it never lands on the note. Global: Ribbon */
+const Ribbon = {
+  PINS: 6,
+  // the ribbon's rows (toolbar unit ids); a unit in none of them and not pinned goes under More
+  GROUPS: [['Text', ['style', 'size', 'font', 'tcolor', 'hcolor', 'spacing']], ['Format', ['bold', 'italic', 'underline', 'strike', 'sup', 'sub', 'painter', 'clear']],
+    ['Paragraph', ['todo', 'ol', 'ul', 'align', 'indent', 'outdent']], ['Insert', ['link', 'image', 'table', 'hr', 'stamp']], ['More', ['mic', 'ai']]],
+  DEFAULT_PINS: ['undo', 'redo', 'bold', 'tcolor', 'hcolor', 'ul'],
+  _card: null, _back: null, _clones: [], _units: null, _pinned: [],
+  phone() { return !!(window.matchMedia && matchMedia('(max-width: 760px)').matches); },
+  isOpen() { return !!this._card; },
+
+  /* lays out the phone text toolbar: mode switch, the pinned tools, the All tools button */
+  layout(ed, bar, units, list) {
+    this.close();
+    this._units = units;
+    this._pinned = list.slice(0, this.PINS).map(u => u.id);
+    const pins = h('div.tpins');
+    for (const u of list.slice(0, this.PINS)) pins.append(...u.els);
+    this.$btn = h('button.tb.rb-btn', { type: 'button', title: 'All tools', 'aria-label': 'All tools', 'aria-expanded': 'false', html: ico('grid', 22),
+      onpointerdown: e => e.preventDefault(), onclick: () => this.isOpen() ? this.close() : this.open() });
+    bar.textContent = ''; bar._scroller = null;
+    bar.append(ed.quickGroup('txt'), pins, this.$btn);
+    this.watchLive();
+  },
+
+  /* A tool that keeps going after its tap and is not pinned shows just above the toolbar's right end while it is on, so
+     it can be used without the ribbon in the way: Copy formatting (copy the look, select other text, tap the brush). The
+     ribbon closes when it starts, since the note has to be reachable to select the text. */
+  watchLive() {
+    const b = Tools.$painter;
+    if (this._liveMo) { this._liveMo.disconnect(); this._liveMo = null; }
+    this.live();
+    if (!b || this._pinned.includes('painter')) return;
+    this._liveMo = new MutationObserver(() => this.live()); this._liveMo.observe(b, { attributes: true, attributeFilter: ['class'] });
+  },
+  live() {
+    const b = Tools.$painter, on = !!(b && Tools.paint && !this._pinned.includes('painter') && Ribbon.phone() && Editor.mode === 'text');
+    if (on && !this._live) {
+      this.close();
+      this._live = h('div.rb-live', { onpointerdown: e => e.preventDefault() }, b);
+      document.body.append(this._live);
+      this._livePlace = () => this.placeLive();
+      window.addEventListener('resize', this._livePlace); if (window.visualViewport) visualViewport.addEventListener('resize', this._livePlace);
+      this._liveRo = new ResizeObserver(this._livePlace); this._liveRo.observe(Editor.$textBar); this._liveMo2 = this.kbWatch(this._livePlace);
+      this.placeLive();
+    } else if (!on && this._live) {
+      this._live.remove(); this._live = null;
+      window.removeEventListener('resize', this._livePlace); if (window.visualViewport) visualViewport.removeEventListener('resize', this._livePlace);
+      if (this._liveRo) { this._liveRo.disconnect(); this._liveRo = null; }
+      if (this._liveMo2) { this._liveMo2.disconnect(); this._liveMo2 = null; }
+    }
+  },
+  placeLive() {
+    if (!this._live) return;
+    const bar = Editor.$textBar.getBoundingClientRect();
+    this._live.style.bottom = Math.max(8, innerHeight - bar.top + 8) + 'px';
+    this._live.style.display = bar.height ? '' : 'none';   // the toolbar is hidden (reading, focus mode)
+  },
+
+  /* the copy of a tool shown in the ribbon: looks like the toolbar's own button and taps it */
+  clone(orig) {
+    const c = orig.cloneNode(true);
+    c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    c.classList.add('rb-tool'); c._orig = orig;
+    c.addEventListener('pointerdown', e => e.preventDefault());
+    c.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); orig.click(); this.syncSoon(); });
+    this._clones.push(c);
+    return c;
+  },
+  extra(icon, label, fn) {
+    return h('button.tb.rb-tool', { type: 'button', title: label, 'aria-label': label, html: ico(icon, 22), onpointerdown: e => e.preventDefault(), onclick: e => { e.stopPropagation(); fn(); } });
+  },
+
+  open() {
+    if (this._card || !this._units) return;
+    const byId = new Map(this._units.map(u => [u.id, u])), used = new Set(this._pinned);
+    const rows = [];
+    for (const [name, ids] of this.GROUPS) {
+      const tools = [];
+      for (const id of ids) { const u = byId.get(id); if (u) { used.add(id); tools.push(...u.els.map(e => this.clone(e))); } }
+      if (name === 'More') {
+        for (const u of this._units) if (!used.has(u.id)) tools.push(...u.els.map(e => this.clone(e)));   // e.g. undo and redo once taken off the toolbar
+        tools.push(this.extra('search', 'Find and replace', () => { this.close(); Find.open(); }), this.extra('sigma', 'Word count', () => Tools.wcDetails()),
+          this.extra('settings', 'Customise toolbar', () => { this.close(); Editor.customizeBar('txt'); }));
+      }
+      if (tools.length) rows.push(h('div.rb-label', name), h('div.rb-row', tools));
+    }
+    // a tap on the ribbon itself, between the tools, closes a tool's own card (the card's own outside tap does that)
+    const card = h('div.ribbon', { role: 'dialog', 'aria-label': 'All tools', onpointerdown: e => { if (!e.target.closest('input,textarea')) e.preventDefault(); } },
+      h('div.rb-head', h('span', 'All tools')), this._body = h('div.rb-body', rows));
+    // everything above the toolbar: a tap there closes the top card and goes no further (the note keeps its selection)
+    const back = h('div.rb-back', { 'aria-hidden': 'true', onpointerdown: e => {
+      e.preventDefault(); e.stopPropagation();
+      if (ColorPicker._pop || ColorPicker._closedBy === e) return;   // this same tap just closed a tool's card
+      this.close();
+    } });
+    document.body.append(back, card);
+    this._back = back; this._card = card;
+    this.$btn.classList.add('on'); this.$btn.setAttribute('aria-expanded', 'true');
+    this._place = () => this.place(); this._sel = () => this.syncSoon();
+    window.addEventListener('resize', this._place); if (window.visualViewport) visualViewport.addEventListener('resize', this._place);
+    document.addEventListener('selectionchange', this._sel);
+    this._ro = new ResizeObserver(this._place); this._ro.observe(Editor.$textBar);
+    // the keyboard coming or going moves the toolbar without resizing anything (--kb on the page, the kb class)
+    this._kbMo = this.kbWatch(this._place);
+    this.place(); this.sync();
+    this.tellNative(true);
+  },
+  // Android keeps its own Cut / Copy menu (it floats over the selected text) hidden while the ribbon is open
+  tellNative(on) { const n = window.QuillixNative; if (n && n.toolsOpen) n.toolsOpen(on).catch(() => {}); },
+
+  /* sits just above the toolbar; at most about 60% of the room between the top bar and the toolbar, the rest scrolls */
+  place() {
+    const card = this._card; if (!card) return;
+    const bar = Editor.$textBar.getBoundingClientRect(), topBar = document.getElementById('edBar'), H = innerHeight;
+    const top = topBar && topBar.offsetParent ? topBar.getBoundingClientRect().bottom : 0;
+    this._back.style.bottom = Math.max(0, H - bar.top) + 'px';
+    card.style.bottom = Math.max(8, H - bar.top + 8) + 'px';
+    const head = card.firstChild.offsetHeight || 34;
+    this._body.style.maxHeight = Math.max(96, Math.round((bar.top - top - 16) * 0.6) - head) + 'px';
+    // a tool's card in front of it moves with it
+    const pop = ColorPicker._pop, b = pop && pop.box.classList.contains('bubble') && this.bubble(pop.anchor);
+    if (b) this.placeBubble(pop.box, b);
+  },
+  /* the toolbar moves when the keyboard comes or goes, and not always with a resize or a change the page can watch (seen
+     on the S25: the keyboard coming back for a tool's tap left the ribbon behind it), so while open its place is checked
+     a few times a second as well; returns something with disconnect() */
+  kbWatch(fn) {
+    const mo = new MutationObserver(() => fn());
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    let last = null;
+    const iv = setInterval(() => { const t = Math.round(Editor.$textBar.getBoundingClientRect().top); if (t !== last) { last = t; fn(); } }, 120);
+    return { disconnect() { mo.disconnect(); clearInterval(iv); } };
+  },
+  /* A tool's card from the phone toolbar or the ribbon is a speech bubble, the same width every time (the ribbon's,
+     less a margin), pointing at the tool it came from. Like a right-click menu it opens downward when there is room
+     below the tool (over the ribbon's lower rows), else upward; it never goes past the top bar or the toolbar. */
+  bubble(anchor) {
+    if (!anchor || !this.phone() || !Editor.$textBar) return null;
+    const c = this.cloneOf(anchor), inBar = !c && anchor.closest && anchor.closest('#textBar');
+    if (!c && !inBar) return null;
+    const rect = (c || anchor).getBoundingClientRect(); if (!rect.width) return null;
+    const topBar = document.getElementById('edBar'), rb = this._card && this._card.getBoundingClientRect();
+    const top = (topBar && topBar.offsetParent ? topBar.getBoundingClientRect().bottom : 0) + 8, bottom = Editor.$textBar.getBoundingClientRect().top - 8;
+    return { rect, top, bottom, left: rb ? rb.left + 8 : 12, width: rb ? rb.width - 16 : Math.min(innerWidth - 24, 536) };
+  },
+  placeBubble(box, b) {
+    box.style.width = b.width + 'px';
+    const list = box.querySelector('.sp-items'); if (list) list.style.maxHeight = '';
+    let bh = box.offsetHeight; const r = b.rect, gap = 12;
+    const below = b.bottom - (r.bottom + gap), above = (r.top - gap) - b.top;
+    const down = bh <= below || (bh > above && below > above);
+    // no room either way (keyboard up): the side with more room, and a list in it scrolls instead of covering the tool
+    const room = down ? below : above;
+    if (bh > room && list) { list.style.maxHeight = Math.max(76, list.offsetHeight - (bh - room)) + 'px'; bh = box.offsetHeight; }
+    let y = down ? r.bottom + gap : r.top - gap - bh;
+    y = Math.max(b.top, Math.min(b.bottom - bh, y));
+    box.style.left = b.left + 'px'; box.style.top = Math.round(y) + 'px';
+    box.classList.toggle('down', down); box.classList.toggle('up', !down);
+    box.style.setProperty('--tail', Math.round(Math.max(24, Math.min(b.width - 24, r.left + r.width / 2 - b.left))) + 'px');
+  },
+  /* the ribbon's top edge, for a tool's card shown in front of it */
+  rect() { return this._card ? this._card.getBoundingClientRect() : null; },
+  cloneOf(orig) { return this._clones.find(c => c._orig === orig) || null; },
+
+  /* the copies show what their buttons show (bold lit, the size, the colour, the brush ready...) */
+  sync() {
+    for (const c of this._clones) {
+      const o = c._orig;
+      c.className = o.className + ' rb-tool';
+      if (c.innerHTML !== o.innerHTML) c.innerHTML = o.innerHTML;
+      c.style.cssText = o.style.cssText;
+      c.title = o.title; c.setAttribute('aria-label', o.getAttribute('aria-label') || o.title || '');
+      if (o.hasAttribute('aria-pressed')) c.setAttribute('aria-pressed', o.getAttribute('aria-pressed'));
+    }
+  },
+  syncSoon() { if (!this._card || this._raf) return; this._raf = requestAnimationFrame(() => { this._raf = 0; this.sync(); }); },
+
+  close() {
+    if (!this._card) return;
+    if (ColorPicker._pop) ColorPicker.closePopover();
+    this._card.remove(); this._back.remove(); this._card = this._back = this._body = null;
+    cancelAnimationFrame(this._raf); this._raf = 0;
+    window.removeEventListener('resize', this._place); if (window.visualViewport) visualViewport.removeEventListener('resize', this._place);
+    document.removeEventListener('selectionchange', this._sel);
+    if (this._ro) { this._ro.disconnect(); this._ro = null; }
+    if (this._kbMo) { this._kbMo.disconnect(); this._kbMo = null; }
+    this._clones = [];
+    this.tellNative(false);
+    if (this.$btn) { this.$btn.classList.remove('on'); this.$btn.setAttribute('aria-expanded', 'false'); }
+  },
+
+  /* the phone text toolbar keeps its own order (the computer's stays as it is): the pinned tools start as undo, redo,
+     bold, font colour, highlight and bullets */
+  cfg(saved) { return saved && saved.order ? saved : Object.assign({}, saved || {}, { order: this.DEFAULT_PINS.slice() }); },
+};

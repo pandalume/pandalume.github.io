@@ -77,7 +77,7 @@ body.selecting .chk{display:grid}.card.sel .chk{background:var(--accent);border-
 #recBar .dot{width:12px;height:12px;border-radius:50%;background:#ef4444}#recBar .dot.paused{animation:none;background:#94a3b8}
 .rt{font-variant-numeric:tabular-nums;font-weight:600}.rl{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #playBar input[type=range]{flex:1;min-width:60px;accent-color:var(--accent)}#playBar .rt{white-space:nowrap}.pname{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-#docScroll{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;padding:12px 0 80px}
+#docScroll{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;padding:12px 0 var(--endpad,80px)}
 #editor.mode-draw #docScroll.pen-only{touch-action:none}
 #sizer{position:relative;margin:0 auto}
 #pages{position:absolute;left:0;top:0;width:600px;transform-origin:0 0}
@@ -735,7 +735,7 @@ html.vt-reduced::view-transition-group(root){animation-duration:.15s}
 .seekwrap.has-wave .ticks{z-index:2}
 /* phones, while text is selected: the note runs behind the bars and the keyboard (Editor.selectAssist); --kb lifts the bars above the keyboard */
 #editor{padding-bottom:var(--kb,0px)}   /* also just after a selection ends, until the page has shrunk above the keyboard */
-#editor.seldrag #docScroll{margin-top:calc(-1 * var(--selT,0px));padding-top:calc(12px + var(--selT,0px));margin-bottom:calc(-1 * (var(--selB,0px) + var(--kb,0px)));padding-bottom:calc(80px + var(--selB,0px) + var(--kb,0px))}
+#editor.seldrag #docScroll{margin-top:calc(-1 * var(--selT,0px));padding-top:calc(12px + var(--selT,0px));margin-bottom:calc(-1 * (var(--selB,0px) + var(--kb,0px)));padding-bottom:calc(var(--endpad,80px) + var(--selB,0px) + var(--kb,0px))}
 body.kb #editor>#textBar,body.kb #editor>#drawBar{box-shadow:0 6px 0 var(--surface)}   /* reaches under the keyboard's edge */
 #editor.seldrag>#edBar,#editor.seldrag>#findBar,#editor.seldrag>#textBar,#editor.seldrag>#drawBar,#editor.seldrag>#pageBar,#editor.seldrag>#recBar,#editor.seldrag>#playBar{position:relative;z-index:5}
 
@@ -774,3 +774,44 @@ button.wcount.sel{color:var(--accent-text)}
 .wc-table td+td{text-align:right;padding-left:12px;white-space:nowrap}
 .wc-table tr:first-child td{border-top:0}
 .wc-note{margin:10px 0 0;font-size:12.5px}
+/* copy formatting: the lit brush fills in while text is selected (one tap paints it) */
+.tb.on.ready{background:var(--accent);color:var(--on-accent,#fff);box-shadow:none;animation:pReady .22s cubic-bezier(.2,.9,.25,1.2)}
+@keyframes pReady{from{transform:scale(.86)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.tb.on.ready{animation:none}}
+/* phones: less room after the end of the note, so the last page sits close above the toolbar */
+@media(max-width:760px){#editor{--endpad:20px}}
+/* phones: the pinned tools and the All tools ribbon (js/ribbon.js). Under sheets and dialogs (z 100), over the note's own pop-ups */
+.tpins{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;overflow:hidden}
+.toolbar .tpins .tb{min-width:40px}
+.toolbar .rb-btn{flex:none;margin-left:4px;min-width:46px}
+.rb-back{position:fixed;left:0;right:0;top:0;z-index:86;touch-action:none}
+.ribbon{position:fixed;left:8px;right:8px;z-index:87;max-width:560px;margin:0 auto;border-radius:20px;color:var(--text);background:color-mix(in srgb,var(--surface) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:0 10px 30px var(--lift),0 0 0 1px color-mix(in srgb,var(--line) 90%,transparent);-webkit-user-select:none;user-select:none;overflow:hidden}
+.rb-head{padding:10px 16px 2px;font-size:13px;font-weight:700}
+.rb-body{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 6px 10px}
+.rb-label{padding:8px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rb-row{display:flex;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.rb-body::-webkit-scrollbar,.rb-row::-webkit-scrollbar{display:none}
+.ribbon .tb{min-width:44px;height:44px;flex:none}
+@media(prefers-reduced-motion:no-preference){.ribbon{animation:rbIn .18s cubic-bezier(.2,.8,.2,1)}}
+@keyframes rbIn{from{opacity:0;transform:translateY(10px)}}
+.sp.glass{background:color-mix(in srgb,var(--panel) 68%,transparent);border-color:color-mix(in srgb,var(--line) 90%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}
+/* a tool's card from the phone toolbar or the ribbon: a speech bubble, the same width every time, pointing at its tool */
+.sp.bubble{border-radius:20px;padding:4px 0 12px;animation:none}
+.sp.bubble.down{transform-origin:var(--tail) 0}.sp.bubble.up{transform-origin:var(--tail) 100%}
+@media(prefers-reduced-motion:no-preference){.sp.bubble{animation:bubIn .16s cubic-bezier(.2,.8,.2,1)}}
+@keyframes bubIn{from{opacity:0;transform:scale(.94)}}
+.sp.bubble::after{content:"";position:absolute;left:calc(var(--tail) - 8px);width:16px;height:16px;box-sizing:border-box;background:inherit;-webkit-backdrop-filter:inherit;backdrop-filter:inherit;border:1px solid color-mix(in srgb,var(--line) 90%,transparent);transform:rotate(45deg);pointer-events:none}
+.sp.bubble.down::after{top:-9px;border-right:0;border-bottom:0;clip-path:polygon(0 0,100% 0,0 100%)}
+.sp.bubble.up::after{bottom:-9px;border-left:0;border-top:0;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.sp.bubble .sp-x{display:none}
+.sp.bubble.sp-list,.sp.bubble.sp-pill{border-radius:20px;padding:4px 0 12px;min-width:0}
+/* lists inside a bubble: chips that wrap, so every bubble keeps the same width */
+.sp.bubble .sp-items{flex-direction:row;flex-wrap:wrap;gap:8px;padding:6px 14px 2px;max-height:min(36vh,196px);scrollbar-width:none}
+.sp.bubble .sp-items::-webkit-scrollbar{display:none}
+.sp.bubble .sp-item{width:auto;min-width:0;min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);flex:none;display:inline-flex;align-items:center;justify-content:center}
+.sp.bubble .sp-item.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.sp.bubble .sp-check{display:none}
+.sp.bubble .sp-iconrow{padding:6px 14px 0;gap:8px}
+.rb-live{position:fixed;right:10px;z-index:85;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--surface) 74%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);box-shadow:0 6px 20px var(--lift),0 0 0 1px color-mix(in srgb,var(--line) 90%,transparent)}
+.rb-live .tb{min-width:46px;height:46px;border-radius:999px}
+@media(prefers-reduced-motion:no-preference){.rb-live{animation:rbIn .18s cubic-bezier(.2,.8,.2,1)}}

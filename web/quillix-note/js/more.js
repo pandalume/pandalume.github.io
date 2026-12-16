@@ -443,7 +443,7 @@ Object.assign(More, {
   },
   /* ---------- focus mode ---------- */
   focus(on) {
-    Editor.$ed.classList.toggle('focus', on);
+    Editor.$ed.classList.toggle('focus', on); if (on) Ribbon.close();
     let b = document.getElementById('focusExit');
     if (on && !b) { b = h('button#focusExit.btn', { onclick: () => this.focus(false) }, 'Exit focus'); document.body.appendChild(b); } else if (!on && b) b.remove();
     setTimeout(() => Editor.applyZoom && Editor.applyZoom(), 50);

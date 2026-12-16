@@ -110,6 +110,67 @@
   },
   "releases": [
     {
+      "version": "1.5.10",
+      "code": 22,
+      "date": "2026-12-17",
+      "status": "live",
+      "notes": "A new All tools ribbon on phones, and selection scrolling that keeps up past the bars.",
+      "changes": [
+        "The text toolbar on phones no longer scrolls sideways: your most used tools stay on it, and the last button opens All tools with every tool in tidy rows",
+        "A tool with its own options opens a small card that points at it; it stays open while you try colours, sizes or fonts, and a tap outside closes it",
+        "Selected text stays selected while you use the tools",
+        "Choose which tools stay on the phone toolbar in Customise toolbar",
+        "Copy formatting picked from All tools waits just above the toolbar until you have painted your text",
+        "Dragging a selection past the top bar, the toolbar or the keyboard now scrolls evenly, line by line, on every phone, also when you long-press and drag straight on without the handle",
+        "Less empty space after the end of a note on phones"
+      ],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE",
+        "com.jon.quillixnote.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "files": [
+        {
+          "kind": "apk",
+          "name": "Quillix-Note-Android-1.5.10.apk",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.10/Quillix-Note-Android-1.5.10.apk",
+          "size": 24436397,
+          "sha256": "5e3e91c424f06ced81c59f41e91fc4e0a97c4dad603e965b72538376ba88d993"
+        },
+        {
+          "kind": "portable",
+          "name": "Quillix-Note-Portable-1.5.10.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.10/Quillix-Note-Portable-1.5.10.exe",
+          "size": 118535170,
+          "sha256": "f2b35e86896bf26b926be327384a2fb17d2e8b09216e3854005677c9096762b8"
+        },
+        {
+          "kind": "setup",
+          "name": "Quillix-Note-Setup-1.5.10.exe",
+          "url": "https://github.com/pandalume/pandalume.github.io/releases/download/quillix-note-1.5.10/Quillix-Note-Setup-1.5.10.exe",
+          "size": 118861464,
+          "sha256": "0f3ae1a1698e29cc02018baff38eb2d6b08dceba92d04c5dec1af407df6b16fd"
+        },
+        {
+          "kind": "web",
+          "name": "quillix-note-web-1.5.10",
+          "url": "https://pandalume.github.io/web/quillix-note/",
+          "size": 15010365,
+          "sha256": "0f560ea45b544d326924549f5bd2b1d874021f9c6079ba0f7fc5bf9be4ef7f9b"
+        }
+      ]
+    },
+    {
       "version": "1.5.9",
       "code": 21,
       "date": "2026-12-16",

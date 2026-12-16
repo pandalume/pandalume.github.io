@@ -203,21 +203,35 @@ const Editor = {
     const al2 = this.alignBtn && this.alignBtn.querySelector('.ddl'); if (al2 && al2.dataset.a !== al) { al2.dataset.a = al; al2.innerHTML = ico(al, 20); }
     const f = this.fontBtn && this.fontBtn.querySelector('.ddl'), fam = cs.fontFamily.replace(/["']/g, ''), m = this.FONTS.find(([v]) => fam.startsWith(v.replace(/["']/g, '').split(',')[0]));
     if (f) f.textContent = m ? m[1] : 'Font';
+    Ribbon.syncSoon();   // the ribbon's copies of these buttons
   },
   FONTS: [['sans-serif', 'Sans'], ['Georgia, serif', 'Serif'], ['"Palatino Linotype",Palatino,"Book Antiqua",serif', 'Palatino'], ['"Trebuchet MS",sans-serif', 'Trebuchet'], ['Verdana,sans-serif', 'Verdana'], ['"Courier New",Courier,monospace', 'Typewriter'], ['monospace', 'Mono'], ['"Segoe Print","Comic Sans MS","Bradley Hand",cursive', 'Handwritten'], ['"Brush Script MT","Segoe Script",cursive', 'Script'], ['Impact,"Arial Black",sans-serif', 'Bold display']],
   barCfg: {}, hMode: false,
   /* toolbars: every control is a unit with an id; the person can hide and reorder them (saved with the editor prefs) */
   layoutBar(kind) {
-    const bar = kind === 'txt' ? this.$textBar : this.$drawBar, U = kind === 'txt' ? this.txtUnits : this.drawUnits, cfg = this.barCfg[kind] || {};
+    const bar = kind === 'txt' ? this.$textBar : this.$drawBar, U = kind === 'txt' ? this.txtUnits : this.drawUnits, cfg = this.barCfgFor(kind);
     const order = cfg.order || [], hidden = new Set(cfg.hidden || []);
     const idx = id => { const i = order.indexOf(id); return i < 0 ? 1e6 + U.findIndex(u => u.id === id) : i; };
     const list = U.slice().sort((a, b) => idx(a.id) - idx(b.id)).filter(u => !hidden.has(u.id));
+    /* phones: no sideways scrolling; the first tools stay on the toolbar and the rest are in the ribbon (ribbon.js) */
+    if (kind === 'txt' && Ribbon.phone()) { Ribbon.layout(this, bar, U, list); this.watchPhone(); return; }
+    if (kind === 'txt') { Ribbon.close(); bar.querySelectorAll('.tpins,.rb-btn').forEach(e => e.remove()); this.watchPhone(); }
     /* the mode switch (phones) stays put; only the tools next to it scroll sideways */
     const keepX = bar._scroller ? bar._scroller.scrollLeft : 0, sc = h('div.tscroll');
     bar.textContent = ''; let lg = null; bar.append(this.quickGroup(kind), sc); bar._scroller = sc;
     for (const u of list) { if (lg !== null && u.g !== lg) sc.append(h('span.tsep')); lg = u.g; sc.append(...u.els); }
     sc.append(h('button.tb.cust-btn', { title: 'Customise toolbar', 'aria-label': 'Customise toolbar', html: ico('settings', 18), onclick: () => this.customizeBar(kind) }));
     sc.scrollLeft = keepX;
+  },
+  /* the text toolbar has its own order on a phone (pinned tools, ribbon.js); everything else shares one */
+  barCfgKey(kind) { return kind === 'txt' && Ribbon.phone() ? 'txtPhone' : kind; },
+  barCfgFor(kind) { const c = this.barCfg[this.barCfgKey(kind)] || {}; return kind === 'txt' && Ribbon.phone() ? Ribbon.cfg(c) : c; },
+  /* turning a foldable or resizing the window across the phone width lays the text toolbar out again */
+  watchPhone() {
+    if (this._phoneMq || !window.matchMedia) return;
+    this._phoneMq = matchMedia('(max-width: 760px)');
+    const re = () => { if (this.txtUnits) this.layoutBar('txt'); };
+    this._phoneMq.addEventListener ? this._phoneMq.addEventListener('change', re) : this._phoneMq.addListener(re);
   },
   /* On phones the toolbar sits at the bottom like Samsung Notes and starts with mode switch, undo and redo (the top bar keeps the title) */
   quickGroup(kind) {
@@ -229,15 +243,16 @@ const Editor = {
   },
   customizeBar(kind) { return UI.page(() => this.custPage(kind)); },
   custPage(kind) {
-    const U = kind === 'txt' ? this.txtUnits : this.drawUnits, cfg = this.barCfg[kind] || {}, hidden = new Set(cfg.hidden || []), ord = cfg.order || [];
+    const U = kind === 'txt' ? this.txtUnits : this.drawUnits, cfg = this.barCfgFor(kind), hidden = new Set(cfg.hidden || []), ord = cfg.order || [], key = this.barCfgKey(kind), pinned = key === 'txtPhone';
     const idx = id => { const i = ord.indexOf(id); return i < 0 ? 1e6 + U.findIndex(u => u.id === id) : i; };
     const order = U.slice().sort((a, b) => idx(a.id) - idx(b.id)).map(u => u.id);
-    const apply = cfgNew => { this.barCfg[kind] = cfgNew; this.savePrefs(); this.layoutBar(kind); if (kind === 'draw' && this.syncDrawUI) this.syncDrawUI(); UI.pageRefresh(); };
+    const apply = cfgNew => { this.barCfg[key] = cfgNew; this.savePrefs(); this.layoutBar(kind); if (kind === 'draw' && this.syncDrawUI) this.syncDrawUI(); UI.pageRefresh(); };
     const clone = el => { const c = el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); c.setAttribute('tabindex', '-1'); c.removeAttribute('title'); return c; };
     /* the preview is the toolbar as it will look in a note, and scrolls sideways the same way */
     const sc = h('div.tscroll'); let lg = null;
-    for (const id of order) { if (hidden.has(id)) continue; const u = U.find(x => x.id === id); if (lg !== null && u.g !== lg) sc.append(h('span.tsep')); lg = u.g; sc.append(...u.els.map(clone)); }
-    sc.append(h('span.tb.cust-btn', { html: ico('settings', 18) }));
+    let shown = 0;
+    for (const id of order) { if (hidden.has(id) || (pinned && shown >= Ribbon.PINS)) continue; const u = U.find(x => x.id === id); if (!pinned && lg !== null && u.g !== lg) sc.append(h('span.tsep')); lg = u.g; sc.append(...u.els.map(clone)); shown++; }
+    sc.append(pinned ? h('span.tb.rb-btn', { html: ico('grid', 22), style: { marginLeft: 'auto' } }) : h('span.tb.cust-btn', { html: ico('settings', 18) }));
     const prev = h('div.toolbar.tb-preview', { 'aria-hidden': 'true' }, clone(this.quickGroup(kind)), sc);
     /* each tool's own toolbar icon, drawn at list size (pens keep their pen picture; favourite pens and colour get a symbol) */
     const iconOf = u => {
@@ -256,8 +271,8 @@ const Editor = {
       list.append(row);
     }
     return { title: kind === 'txt' ? 'Customise text toolbar' : 'Customise pen toolbar', body: [
-      { head: 'Preview' }, { el: h('div.pg-card.tbp-card', prev) }, { note: 'This is the toolbar as it shows in a note. Swipe it sideways like the real one.' },
-      { head: 'Tools' }, { el: list }, { note: 'Drag a tool by its handle to move it. Turn a tool off to hide it.' },
+      { head: 'Preview' }, { el: h('div.pg-card.tbp-card', prev) }, { note: pinned ? 'This is the toolbar as it shows in a note. Every tool is also in All tools, the last button.' : 'This is the toolbar as it shows in a note. Swipe it sideways like the real one.' },
+      { head: 'Tools' }, { el: list }, { note: pinned ? 'The first ' + Ribbon.PINS + ' tools that are on show on the toolbar. Drag a tool by its handle to move it; turn one off to keep it off the toolbar (it stays in All tools).' : 'Drag a tool by its handle to move it. Turn a tool off to hide it.' },
       { card: [{ label: 'Reset to the standard toolbar', onClick: () => apply({}) }] }] };
   },
   /* line spacing for the paragraphs the selection touches */
@@ -306,58 +321,77 @@ const Editor = {
      Letting go (the browser's contextmenu, the moment the finger is lifted) stops it and brings an end hidden behind a
      bar into view. Nothing changes while there is no selection (typing included). */
   selectAssist() {
+    /* Dragging a selection handle past the note's edge (behind the toolbar, the keyboard or the top bar) on a phone.
+       The phone's own browser scrolls the note while a handle is held past the edge of its view, and does it smoothly
+       (seen on screen recordings: a plain web page, and Quillix with its own scrolling switched off, never flicker).
+       Quillix used to scroll the note itself as well; the two took turns and the end of the selection flickered
+       between two lines. So now only the browser scrolls. Two things make that work:
+       - while text is selected the note's scroll area reaches exactly to the top and bottom of the app's view, behind
+         the bars (the browser counts "past the edge" from there, so the line it extends to is hidden under a bar);
+       - the bars are inside that view, so the Android side (HeldFinger.java) hands the browser a finger over a bar
+         as a finger just past the view's edge, the same distance on; a finger held still is repeated. A gesture that
+         starts on a bar (a tap on a button) is never touched. */
     const sc = this.$scroll, ed = this.$ed, $ = id => document.getElementById(id), topBar = $('edBar'), lows = ['textBar', 'drawBar', 'pageBar', 'recBar', 'playBar'].map(id => $(id)).filter(Boolean);
-    let on = false, anchor = null, held = null, drive = 0, lastAt = 0, holding = false, replays = null;   // replays: the Android side can repeat the finger (null: not known yet)
+    let on = false;
     const host = n => { const e = n && (n.nodeType === 3 ? n.parentElement : n); return e && e.closest ? e.closest('.txt') : null; };
     const caretRect = (n, o) => { const r = document.createRange(); try { r.setStart(n, o); r.collapse(true); } catch (e) { return null; } return r.getClientRects()[0] || r.getBoundingClientRect(); };
     const shown = e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed';
-    // the part of the screen where the note can really be seen (between the bars, above the keyboard)
     const below = () => { const r = sc.getBoundingClientRect(), mid = (r.top + r.bottom) / 2; return lows.filter(b => shown(b) && b.getBoundingClientRect().top > mid); };   // the bars under the note
+    // the part of the screen where the note can really be seen (between the bars, above the keyboard)
     const free = () => {
       const lo = below().map(b => b.getBoundingClientRect()).filter(r => r.height > 0), vv = window.visualViewport;
       const bottom = Math.min(lo.length ? Math.min(...lo.map(r => r.top)) : innerHeight, vv ? vv.offsetTop + vv.height : innerHeight);
       const tops = [topBar, $('findBar')].filter(e => e && shown(e));
       return { top: tops.length ? Math.max(...tops.map(e => e.getBoundingClientRect().bottom)) : sc.getBoundingClientRect().top, bottom };
     };
+    let sent = '';
+    const tell = () => {   // where the bars are, for the Android side (device pixels from the top of the view)
+      const native = window.QuillixNative; if (!native || !native.selEdge) return;
+      const f = on ? free() : null, d = window.devicePixelRatio || 1, s = getSelection(), t = s.rangeCount && host(s.focusNode);
+      const line = Math.round((t ? parseFloat(getComputedStyle(t).lineHeight) || 26 : 26) * this.zoom * d);   // a line of the note, in device pixels
+      const msg = on ? Math.round(f.top * d) + ',' + Math.round(f.bottom * d) + ',' + line : 'off';
+      if (msg === sent) return; sent = msg;
+      native.selEdge(on ? { on: true, top: Math.round(f.top * d), bottom: Math.round(f.bottom * d), line } : { on: false }).catch(() => {});
+    };
+    // the note scrolled during a drag: the Android side learns from it how far its touches past the edge reach
+    let stWait = 0;
+    sc.addEventListener('scroll', () => {
+      if (!on || stWait) return;
+      stWait = requestAnimationFrame(() => { stWait = 0; const native = window.QuillixNative; if (on && native && native.selEdge) native.selEdge({ st: Math.round(sc.scrollTop * (window.devicePixelRatio || 1)) }).catch(() => {}); });
+    }, { passive: true });
+    // the scroll area reaches exactly from the top to the bottom of the view (the margins in app.css get it close;
+    // the keyboard and the bars' heights differ between phones, so the last pixels are measured)
+    const fit = () => {
+      if (!on) return;
+      for (let k = 0; k < 3; k++) {
+        const r = sc.getBoundingClientRect(), dB = r.bottom - innerHeight, dT = r.top;
+        if (Math.abs(dB) <= 0.5 && Math.abs(dT) <= 0.5) break;
+        const cs = getComputedStyle(sc);
+        if (Math.abs(dB) > 0.5) sc.style.marginBottom = (parseFloat(cs.marginBottom) + dB) + 'px';
+        if (Math.abs(dT) > 0.5) { sc.style.marginTop = (parseFloat(cs.marginTop) - dT) + 'px'; sc.style.paddingTop = (parseFloat(cs.paddingTop) + dT) + 'px'; }
+      }
+      tell();
+    };
     const measure = () => {   // the bars' heights now (they differ with the keyboard and the mode)
       ed.style.setProperty('--selT', Math.round([topBar, $('findBar')].filter(e => e && shown(e)).reduce((m, e) => m + e.getBoundingClientRect().height, 0)) + 'px');   // the find bar, when open, too
       ed.style.setProperty('--selB', Math.round(below().reduce((m, b) => m + b.getBoundingClientRect().height, 0)) + 'px');
+      fit();
     };
-    new ResizeObserver(() => { if (on) measure(); }).observe(ed);   // the keyboard came or went (page bar shown or hidden)
-    // the finger held behind a bar: the Android side keeps the browser's updates coming
-    const hold = v => {
-      if (v === holding) return; holding = v;
-      if (window.QuillixNative && QuillixNative.selHold) QuillixNative.selHold(v).then(r => { if (r && typeof r.ok === 'boolean') replays = r.ok; if (v && r && r.ok && !r.finger) stop(); });   // no finger down any more (a late update after letting go)
-      else replays = false;
-    };
-    window.QX_fingerUp = () => stop();   // the Android side saw the finger lift
-    const stop = () => { if (drive) cancelAnimationFrame(drive); drive = 0; held = null; hold(false); };
-    const step = (now, most = Infinity) => {   // one step the way the finger points, for the time since the last step (never negative)
-      const dt = Math.max(0, Math.min(34, now - lastAt)); lastAt = now;
-      if (!held || !dt) return;
-      sc.scrollTop += Math.sign(held.v) * Math.min(Math.abs(held.v) * dt / 1000, most);
-      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), step: Math.round(held.v * dt / 100) / 10, st: Math.round(sc.scrollTop) });
-    };
-    // no update this frame (the step was too small to bring the next line under the finger, so the browser had nothing
-    // to change): a step on its own, but never more than a line and a half past the browser's last update, so a finger
-    // resting without the Android side's repeats only waits
-    const tick = () => {
-      drive = 0; if (!on || !held) return;
-      const now = performance.now();
-      if (now - held.since > 30000) return stop();   // a lost letting-go never scrolls on forever
-      const room = held.L * 1.5 - Math.abs(sc.scrollTop - held.st);
-      if (now - held.at > 20) { if (room > 0.5) step(now, room); else lastAt = now; }   // (waiting: that time is not owed later)
-      drive = requestAnimationFrame(tick);
-    };
+    new ResizeObserver(() => { if (on) this.keepView(measure); }).observe(ed);   // the keyboard came or went (page bar shown or hidden)
+    window.addEventListener('resize', () => { if (on) this.keepView(measure); });
+    const hold = v => { if (window.QuillixNative && QuillixNative.selHold) QuillixNative.selHold(v).catch(() => {}); };   // a finger held still is repeated
     const layout = v => {
       if (v === on) return; on = v;
-      if (!v) stop();
-      if (v) measure();
-      this.keepView(() => ed.classList.toggle('seldrag', v));   // the note does not move on screen
+      this.keepView(() => {
+        if (!v) { sc.style.marginBottom = sc.style.marginTop = sc.style.paddingTop = ''; }
+        ed.classList.toggle('seldrag', v);
+        if (v) measure();
+      });   // the note does not move on screen
       if (window.QuillixNative && QuillixNative.kbOverlay) QuillixNative.kbOverlay(v);
+      tell(); hold(v);
     };
     let glide = 0, revealWait = 0;
-    const reveal = () => {   // a selection end hidden behind a bar is brought into view: a short glide (a sudden leap read as a jump)
+    const reveal = () => {   // a selection end left hidden behind a bar is brought into view: a short glide (a sudden leap read as a jump)
       const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return;
       const fr = caretRect(s.focusNode, s.focusOffset), f = free(); if (!fr) return;
       const d = fr.bottom > f.bottom - 2 ? fr.bottom - f.bottom + 24 : fr.top < f.top + 2 ? -(f.top - fr.top + 24) : 0;
@@ -368,35 +402,14 @@ const Editor = {
       cancelAnimationFrame(glide); go();
     };
     const calm = () => { clearTimeout(revealWait); cancelAnimationFrame(glide); glide = 0; };   // a new touch: no glide under the finger
-    document.addEventListener('contextmenu', () => { stop(); calm(); if (on) revealWait = setTimeout(reveal, 120); }, true);   // the finger lifted
-    document.addEventListener('pointerdown', e => { stop(); calm(); if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
-    document.addEventListener('visibilitychange', stop);
+    window.QX_fingerUp = () => {};   // the Android side saw the finger lift (nothing to stop any more)
+    document.addEventListener('contextmenu', () => { calm(); if (on) revealWait = setTimeout(reveal, 120); }, true);   // the finger lifted
+    document.addEventListener('pointerdown', e => { calm(); if (!(e.target && e.target.closest && e.target.closest('.txt'))) this._cmdAt = performance.now(); }, true);
     const phone = window.matchMedia ? matchMedia('(max-width: 760px)') : { matches: true };   // the phone layout: toolbars under the note
     document.addEventListener('selectionchange', () => {
       const s = getSelection(), t = s.rangeCount && !s.isCollapsed && host(s.anchorNode);
-      const sel = !!(t && host(s.focusNode) === t && this.mode === 'text' && !this.reading && this.note && phone.matches);
-      layout(sel);
-      if (!sel) { anchor = null; stop(); return; }
-      const now = performance.now();
-      // a new selection, or a change the app made itself (a toolbar command): not a handle being dragged
-      if (!anchor || anchor.n !== s.anchorNode || anchor.o !== s.anchorOffset || now - (this._cmdAt || -1e9) < 700) { anchor = { n: s.anchorNode, o: s.anchorOffset }; stop(); lastAt = now; return; }
-      update(s, t, now);
+      layout(!!(t && host(s.focusNode) === t && this.mode === 'text' && !this.reading && this.note && phone.matches));
     });
-    // an update from the browser: the end is where the finger is; how deep into a bar sets the pace; one step now
-    const update = (s, t, now) => {
-      const fr = caretRect(s.focusNode, s.focusOffset); if (!fr) return;
-      const f = free(), L = Math.max(14, (parseFloat(getComputedStyle(t).lineHeight) || 26) * this.zoom);
-      const below = fr.bottom - (f.bottom - L * 0.3), above = (f.top + L * 0.3) - fr.top;   // how far the handle's line is into a bar
-      const keep = held ? L * 0.8 : 0;   // already scrolling that way: keep on until the line is clearly back over the note
-      const dir = below > -(held && held.v > 0 ? keep : 0) ? 1 : above > -(held && held.v < 0 ? keep : 0) ? -1 : 0;
-      const v = dir > 0 ? Math.min(1400, 180 + Math.max(0, below) * 14) : dir < 0 ? -Math.min(1400, 180 + Math.max(0, above) * 14) : 0;   // screen px per second
-      if (window.__qxSelDebug) window.__qxSelDebug.push({ t: Math.round(now), below: Math.round(below), above: Math.round(above), v: Math.round(v), st: Math.round(sc.scrollTop) });
-      if (!v) { stop(); lastAt = now; return; }
-      if (!held || Math.sign(held.v) !== Math.sign(v)) { held = { since: now }; lastAt = now - 16; }   // starting (or turning): a first frame's step
-      held.v = v; held.at = now; held.L = L; hold(true);
-      step(now); held.st = sc.scrollTop;
-      if (!drive) drive = requestAnimationFrame(tick);
-    };
   },
   /* Phones, older browsers (the page shown smaller with a scale transform, see zoomOK): dragging a selection handle
      past the bottom (or top) of the note. While a handle is dragged, the browser only gets the right spot while the finger is over the note itself. Once
@@ -980,6 +993,7 @@ const Editor = {
   /* Reading mode (Samsung "Turn on Reading mode"): view only, no accidental typing or ink, toolbars hidden */
   reading: false,
   setReading(on) {
+    Ribbon.close();
     this.reading = !!on; this.$ed.classList.toggle('reading', this.reading); document.getElementById('btnRead').classList.toggle('on', this.reading);
     for (const e of this.els.values()) e.txt.contentEditable = this.reading ? 'false' : 'true';
     this.playVid = null; this.vidControls();
@@ -989,6 +1003,7 @@ const Editor = {
     UI.toast(this.reading ? 'Reading mode: tap Edit to change the note' : 'Editing');
   },
   setMode(m) {
+    Ribbon.close(); if (m !== 'text') Tools.stopPaint(true);   // copy formatting belongs to the text
     if (this.reading) this.setReading(false);
     const pen = this.mode === 'draw';
     this.mode = m; this.$ed.classList.toggle('mode-draw', m === 'draw'); this.$ed.classList.toggle('mode-text', m === 'text'); this.tableUI(); this.hideLinkPop();
@@ -1628,6 +1643,7 @@ const Editor = {
     } catch (e) { /* thumbnails are optional */ }
   },
   async close(silent) {
+    Ribbon.close(); Tools.stopPaint(true);
     if (!this.note) return;
     Nav.remember(); Nav.hide();
     this.hideZoomHint(); this.hideLinkPop();

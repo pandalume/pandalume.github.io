@@ -424,6 +424,7 @@ const App = {
   /* Android back button / gesture: close the top-most thing first, then leave selection, the editor and so on */
   handleBack() {
     if (ColorPicker._pop) { ColorPicker.closePopover(); return true; }
+    if (Ribbon.isOpen()) { Ribbon.close(); return true; }
     if (document.querySelector('.modal-back:not(.out)')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
     const sh = [...document.querySelectorAll('.sheet-back:not(.out)')].pop(); if (sh) { sh._close ? sh._close() : sh.remove(); return true; }
     if (UI.pageBack()) return true;

@@ -52,7 +52,8 @@ const ColorPicker = {
   popover(anchor, o) {
     if (Panel.isOpen(anchor)) { Panel.close(); return null; }
     const cur = this.norm(o.value);
-    const pick = c => { this.closePopover(); if (c !== 'none') this.remember(c); o.onPick(c); };
+    // opened from the ribbon the card stays open after a pick (a tap outside closes it), so colours can be tried in a row
+    const pick = c => { const stay = Ribbon.isOpen(); if (!stay) this.closePopover(); if (c !== 'none') this.remember(c); o.onPick(c); if (stay) body.querySelectorAll('.cs').forEach(b => b.classList.toggle('on', c === 'none' ? b.classList.contains('nonesw') : b.title === c)); };
     let si = this.setIdx(), mode = 'swatches';
     const body = h('div.sp-colbody');
     const more = () => h('button.cs.rainbow', { title: 'More colours', 'aria-label': 'More colours', onclick: async () => { this.closePopover(); const c = await this.open({ title: o.title, value: cur || '#3b3b3b' }); if (c) o.onPick(c); } });
@@ -86,14 +87,20 @@ const ColorPicker = {
     this.closePopover(); document.body.appendChild(box);
     const r = anchor.getBoundingClientRect(), vw = innerWidth, vh = (window.visualViewport && visualViewport.height) || innerHeight;
     if (opt.wide) box.style.width = Math.min(440, vw - 24) + 'px';
+    // a tool of the phone toolbar or the ribbon: a speech bubble pointing at the tool (Ribbon.placeBubble)
+    const bub = Ribbon.bubble(anchor);
+    if (bub) { box.classList.add('glass', 'bubble'); box.style.width = bub.width + 'px'; }
     const bw = box.offsetWidth, bh = box.offsetHeight, above = r.top > vh * 0.45;
     let x = opt.wide ? (vw < 600 ? 12 : Math.max(12, Math.min(vw - bw - 12, r.left))) : Math.max(8, Math.min(vw - bw - 8, r.left + r.width / 2 - bw / 2));
     let y = above ? r.top - bh - 10 : r.bottom + 10;
     y = Math.max(8, Math.min(vh - bh - 8, y));
-    box.style.left = x + 'px'; box.style.top = y + 'px';
+    if (bub) Ribbon.placeBubble(box, bub); else { box.style.left = x + 'px'; box.style.top = y + 'px'; }
     const off = e => {
       if (box.contains(e.target) || anchor.contains(e.target)) return;
-      this.closePopover();   // a tap outside only closes the panel: the click it would make is swallowed
+      const tool = e.target.closest && e.target.closest('.rb-tool');
+      if (tool && tool._orig === anchor) return;   // the same tool in the ribbon: its own tap closes the card
+      this._closedBy = e; this.closePopover();   // a tap outside only closes the panel: the click it would make is swallowed
+      if (Ribbon.isOpen() && e.target.closest && e.target.closest('.ribbon, #textBar')) return;   // except a tap on another tool: that tool works straight away
       const kill = ev => { ev.preventDefault(); ev.stopPropagation(); }; document.addEventListener('click', kill, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', kill, true), 500);
     };
     const esc = e => { if (e.key === 'Escape') this.closePopover(); };

@@ -80,7 +80,8 @@ const Tools = {
 
   /* ---------------- copy formatting (format painter) ----------------
      Tap Copy formatting with the cursor in some text, then select other text: with a mouse it is painted when you let go;
-     on a touch screen tap Apply (or the lit button). Double-click / double-tap keeps it on for several pieces; Esc or a
+     on a touch screen tap the lit brush again (it fills in once text is selected). The hint is a short message that
+     goes away by itself, so nothing covers the note while the brush is on. Double-click / double-tap keeps it on for several pieces; Esc or a
      tap on the button stops. Only the look of the letters is copied (bold, italic, underline, strikethrough, superscript,
      subscript, colour, highlight, font and size), never the text. */
   paint: null, $painter: null, _lastTap: 0,
@@ -99,7 +100,7 @@ const Tools = {
   },
   paintHint() {
     const touch = matchMedia('(pointer: coarse)').matches, keep = this.paint && this.paint.sticky;
-    if (touch) UI.toast(keep ? 'Copy formatting stays on: select text, then tap Apply' : 'Formatting copied: select text, then tap Apply (double-tap the button to keep it on)', 60000, { label: 'Apply', fn: () => this.applyPaint(true) });
+    if (touch) UI.toast(keep ? 'The brush stays on. Select text, then tap the brush' : 'Formatting copied. Select text, then tap the brush', 2600);
     else UI.toast(keep ? 'Copy formatting stays on. Select text to paint it; Esc to stop' : 'Formatting copied. Select the text to paint it with (double-click the button to keep it on)', 4500);
   },
   /* the look at the start of the selection (or at the cursor) */
@@ -116,9 +117,9 @@ const Tools = {
       size: up(n => n.style.fontSize && /px$/.test(n.style.fontSize) ? n.style.fontSize : '') || (blk ? Math.round(parseFloat(cs.fontSize)) + 'px' : '')
     };
   },
-  applyPaint(fromToast) {
+  applyPaint() {
     const p = this.paint, t = Editor.activeEl(); if (!p || !t) return;
-    if (!this.selText()) { UI.toast('Select the text to paint first', 1800); if (fromToast) setTimeout(() => this.paint && this.paintHint(), 1900); return; }
+    if (!this.selText()) { UI.toast('Select the text first', 1600); return; }
     const f = p.f;
     Editor.keepView(() => {
       Editor.restoreSel(t);
@@ -133,17 +134,26 @@ const Tools = {
     });
     if (f.size) Editor.setSizePx(parseFloat(f.size)); else Editor.touch();
     Editor.updateFormatUI();
-    if (p.sticky) { this.paintHint(); } else { this.stopPaint(true); UI.toast('Formatting applied', 1400); }
+    if (p.sticky) UI.toast('Applied. The brush stays on', 1200); else { this.stopPaint(true); UI.toast('Formatting applied', 1200); }
+    this.paintReady();
   },
   stopPaint(quiet) {
     if (!this.paint) return; this.paint = null;
-    this.$painter && this.$painter.classList.remove('on');
-    if (!quiet) { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) t.classList.remove('show'); }
+    this.$painter && this.$painter.classList.remove('on', 'ready');
+    if (!quiet) UI.toast('Copy formatting off', 1200);
   },
   painterInit() {
     // with a mouse, the selection is painted as soon as the button is let go
     document.addEventListener('pointerup', e => { if (!this.paint || e.pointerType !== 'mouse' || !e.target.closest || !e.target.closest('#pages')) return; setTimeout(() => { if (this.paint && this.selText()) this.applyPaint(); }, 0); }, true);
     document.addEventListener('keydown', e => { if (this.paint && e.key === 'Escape') { this.stopPaint(); e.stopPropagation(); } }, true);
+    document.addEventListener('selectionchange', () => { if (this.paint) { clearTimeout(this._rdT); this._rdT = setTimeout(() => this.paintReady(), 80); } });
+  },
+  /* the lit brush fills in while text is selected: one tap paints it */
+  paintReady() {
+    const b = this.$painter; if (!b) return;
+    const on = !!this.paint && !!this.selText(), was = b.classList.contains('ready');
+    b.classList.toggle('ready', on);
+    if (on !== was) b.title = on ? 'Apply the copied formatting' : 'Copy formatting';
   },
 
   /* ---------------- tables: sort and totals ---------------- */
