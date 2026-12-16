@@ -3,6 +3,7 @@
 //
 //   node tools/zgs.mjs                    menu: shows every app and which have a new build ready
 //   node tools/zgs.mjs publish <app> [--dry-run] [--notes "…"] [--changes "a | b"] [--platform android|windows] [--yes]
+//   node tools/zgs.mjs publish <app> --new-package   first build after a deliberate package-name move (same signing key)
 //   node tools/zgs.mjs publish <app> --backfill --from "<folder>" --date YYYY-MM-DD --notes "…"
 //   node tools/zgs.mjs pull <app> <version> --reason "…" [--delete-files] [--yes]
 //   node tools/zgs.mjs status [app]
@@ -259,7 +260,13 @@ function findBuild(app, folder) {
       if (info.certs.length !== 1) stop(`${f.name} must be signed with exactly one key (it has ${info.certs.length}).`);
       // first Android build of an app that had none: its package and signing key get pinned now
       const want = app.platforms.android || (f.pin = { package: info.package, certSha256: info.certs[0] });
-      if (info.package !== want.package) stop(`${f.name} is package ${info.package}, expected ${want.package}.`);
+      if (info.package !== want.package) {
+        // A deliberate move to a new package name (e.g. com.jon.x to com.pandalume.x): allowed only with
+        // --new-package and only with the SAME signing key, so a stranger's APK can never take over an app's page.
+        if (!flags['new-package']) stop(`${f.name} is package ${info.package}, expected ${want.package}.\n  If ${app.name} has moved to this new package name on purpose, publish with --new-package (the signing key must stay the same).`);
+        if (info.certs[0] !== want.certSha256) stop(`${f.name} moves to package ${info.package} but is signed with a different key.\n  signed with: ${info.certs.join(', ')}\n  expected:    ${want.certSha256}\nA package move must keep the app's release key.`);
+        f.repin = { from: want.package, to: info.package };
+      }
       if (info.certs.length !== 1 || info.certs[0] !== want.certSha256)
         stop(`${f.name} is signed with the wrong key.\n  signed with: ${info.certs.join(', ')}\n  expected:    ${want.certSha256}\nIs this a debug build? Build the release APK with the release keystore.`);
       f.version = info.version; code = info.code; permissions = info.permissions;
@@ -477,6 +484,12 @@ async function publish(newApp = null) {
     added.push(p);
     say(c.b(`  first ${PLATFORMS[p]} version of ${app.name}: adds ${PLATFORMS[p]} to its page`) + (p === 'android' ? c.dim(`\n  key ${app.platforms.android.certSha256}: pinned now, every later Android update must use the same key`) : ''));
   }
+  const repin = build.files.find(f => f.repin)?.repin;
+  if (repin) {                                                        // new package name, same key (see findBuild)
+    const prev = [...new Set([...(app.platforms.android.previousPackages || []), repin.from])];
+    app.platforms = { ...app.platforms, android: { ...app.platforms.android, package: repin.to, previousPackages: prev } };
+    say(c.b(`  new package name: ${repin.from} → ${repin.to}`) + c.dim(`\n  same signing key. Phones with the old package get this as a separate app: the old one's Update button installs it,\n  and the app chat's move steps take care of the rest (Studio Standards §14).`));
+  }
   const WEB_URL = family ? `${SITE().baseUrl}/family/web/${app.id}/` : `${SITE().baseUrl}/web/${app.id}/`;
 
   let notes = addWeb ? same.notes : typeof flags.notes === 'string' ? flags.notes : '';
@@ -567,6 +580,7 @@ async function publish(newApp = null) {
   if (addWeb) { const r = raw.releases.find(x => x.version === build.version) || stop(`${build.version} is gone from the data. Run Publish again.`); r.files.push(...release.files); }
   else raw.releases = [...(raw.releases || []), release].sort((a, b) => cmpRelease(b, a));
   for (const p of added) raw.platforms = { ...raw.platforms, [p]: app.platforms[p] };
+  if (repin) raw.platforms = { ...raw.platforms, android: { ...raw.platforms.android, package: repin.to, previousPackages: app.platforms.android.previousPackages } };
   if (family) {
     const errs = validate(SITE(), [{ ...raw, _file: fresh._file }]);
     if (errs.length) stop('The family data would be invalid:\n  ' + errs.join('\n  '));
