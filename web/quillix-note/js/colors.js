@@ -88,7 +88,7 @@ const ColorPicker = {
     const r = anchor.getBoundingClientRect(), vw = innerWidth, vh = (window.visualViewport && visualViewport.height) || innerHeight;
     if (opt.wide) box.style.width = Math.min(440, vw - 24) + 'px';
     // a tool of the phone toolbar or the ribbon: a speech bubble pointing at the tool (Ribbon.placeBubble)
-    const bub = Ribbon.bubble(anchor);
+    const bub = Ribbon.bubble(anchor, box);
     if (bub) { box.classList.add('glass', 'bubble'); box.style.width = bub.width + 'px'; }
     const bw = box.offsetWidth, bh = box.offsetHeight, above = r.top > vh * 0.45;
     let x = opt.wide ? (vw < 600 ? 12 : Math.max(12, Math.min(vw - bw - 12, r.left))) : Math.max(8, Math.min(vw - bw - 8, r.left + r.width / 2 - bw / 2));
@@ -115,7 +115,7 @@ const ColorPicker = {
     const start = this.norm(o.value) || '#3b3b3b';
     let [hu, sa, va] = this.rgbHsv(...this.hexRgb(start)), col = start, tab = 'swatches';
     const nowSw = h('span.cp-new'), oldSw = h('span.cp-old', { style: { background: start }, title: 'Current', onclick: () => set(start) });
-    const hex = h('input.cp-hex', { type: 'text', maxlength: 7, spellcheck: 'false', 'aria-label': 'Hex colour' });
+    const hex = h('input.cp-hex', { type: 'text', maxlength: 40, spellcheck: 'false', autocapitalize: 'off', 'aria-label': 'Colour code (hex, rgb or a name)' });
     const rgbIn = ['R', 'G', 'B'].map(l => h('input.cp-num', { type: 'number', min: 0, max: 255, 'aria-label': l }));
     const gridEl = h('div.cp-grid', { role: 'grid', 'aria-label': 'Swatches' });
     this.grid().forEach(row => row.forEach(c => gridEl.append(h('button.cg', { 'data-c': c, title: c, 'aria-label': c, style: { background: c }, onclick: () => set(c) }))));
@@ -144,7 +144,11 @@ const ColorPicker = {
     specWrap.addEventListener('pointerdown', e => { specWrap.setPointerCapture(e.pointerId); dragSpec(e); });
     specWrap.addEventListener('pointermove', e => { if (e.buttons) dragSpec(e); });
     bright.addEventListener('input', () => { va = bright.value / 100; fromHsv(); paintSpec(); });
-    hex.addEventListener('input', () => { if (/^#?[0-9a-f]{6}$/i.test(hex.value.trim())) set(hex.value, 'hex'); });
+    // any colour code: #ff5733, ff5733, #f53, rgb(255, 87, 51), hsl(...) or a name such as teal; a pasted one is tidied to #RRGGBB
+    const code = v => { v = String(v || '').trim().replace(/;$/, ''); if (/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v)) v = '#' + v; const c = Paste.rgb(v); return c && c[3] > 0 ? this.rgbHex(c[0], c[1], c[2]) : null; };
+    hex.addEventListener('input', () => { const c = code(hex.value); if (c) set(c, 'hex'); });   // the box is left as typed until it is done (a 3-digit #f53 may still be on its way to 6)
+    hex.addEventListener('change', () => { const c = code(hex.value); hex.value = (c || col).toUpperCase(); });
+    hex.addEventListener('paste', () => setTimeout(() => { const c = code(hex.value); if (c) hex.value = c.toUpperCase(); }, 0));
     rgbIn.forEach(i => i.addEventListener('input', () => { const v = rgbIn.map(x => Math.max(0, Math.min(255, +x.value || 0))); set(this.rgbHex(...v), 'rgb'); }));
     const rec = this.recent(), recRow = h('div.cp-recent', h('span.cp-lbl', 'Recent'), rec.length ? rec.map(c => h('button.cs', { title: c, 'aria-label': c, style: { background: c }, onclick: () => set(c) })) : h('span.muted', 'Colours you use appear here'));
     const body = h('div.cpick',

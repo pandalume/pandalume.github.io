@@ -10,7 +10,7 @@
      feed's SHA-256 and size, then handed to Android's installer or run silently over the installed Windows copy.
      Anything unusual (portable copy, incomplete feed, failed or mismatched download) opens the download page instead. */
 const WhatsNew = {
-  NOTES: /*WN*/{"ver":"1.5.10","code":22,"line":"A new All tools ribbon on phones, and selection scrolling that keeps up past the bars.","items":["The text toolbar on phones no longer scrolls sideways: your most used tools stay on it, and the last button opens All tools with every tool in tidy rows","A tool with its own options opens a small card that points at it; it stays open while you try colours, sizes or fonts, and a tap outside closes it","Selected text stays selected while you use the tools","Choose which tools stay on the phone toolbar in Customise toolbar","Copy formatting picked from All tools waits just above the toolbar until you have painted your text","Dragging a selection past the top bar, the toolbar or the keyboard now scrolls evenly, line by line, on every phone, also when you long-press and drag straight on without the handle","Less empty space after the end of a note on phones"]}/*WN*/,
+  NOTES: /*WN*/{"ver":"1.5.11","code":23,"line":"Compare two notes, tidy side cards in All tools, and the keyboard stays out of the way while you use the tools.","items":["Compare two notes, or a note and text you paste: see what was added, removed, changed or moved, side by side or in one view, and save the result as a note","In All tools, text style, font size, font, line spacing and alignment open beside their tool so the other tools stay in view; font size lists the common sizes and every size from 6 to 100","Hold any tool on the toolbar to see its name","On phones, the keyboard stays down while you use the toolbar, All tools and their cards, and comes back when you tap or select text","Customise toolbar keeps its preview in view while you scroll, and highlights the tools that sit on the phone toolbar","New folder in Move now puts the selected notes straight into it, and a size picked with only the cursor now applies to what you type next","The colour box takes any colour code you paste, such as #F53, FF5733 or rgb(255, 87, 51)","On Windows, an update downloads while you work, then you choose: restart now, or install when you close the app. The web version updates itself when you open it after a release"]}/*WN*/,
   show() {
     const N = this.NOTES;
     return UI.modal('What’s new in ' + N.ver, [N.line ? h('p.wn-line', N.line) : null, N.items.length ? h('ul.wn-list', N.items.map(t => h('li', t))) : null],
@@ -82,13 +82,23 @@ const Updates = {
     try { res = await this.fetchFeed(); } catch (e) { if (e.quiet) await this.remember(null); if (manual) throw e; return null; }
     const f = res.feed || null;
     await this.remember(f && this.newer(f) ? f : null);
+    // web: opened again after a release, the new version is taken straight away while nothing is open yet (once per
+    // version, so a slow server can never make it reload over and over); later in a visit the bar's Reload is enough
+    if (!manual) await this.autoWeb();
     return this.available;
+  },
+  async autoWeb() {
+    if (!this.available || this.platform() !== 'web' || performance.now() > 30000 || (window.Editor && Editor.note) || document.querySelector('.modal-back,.sheet-back,.spage')) return false;
+    const k = 'web:' + this.key(this.available);
+    if (await DB.kvGet('updateAuto', null) === k) return false;
+    await DB.kvSet('updateAuto', k); UI.toast('Updating to the new version…', 3000); setTimeout(() => this.reload(), 600);
+    return true;
   },
   async remember(f) { this.available = f; await DB.kvSet('updateCheck', { at: Date.now(), feed: f }); this.render(); this.announce(); },
   async daily() {
     if (!this.platform()) return;   // everyone gets updates, signed in or not
     const last = await DB.kvGet('updateCheck', null);
-    if (last && Date.now() - last.at < this.gap()) { if (last.feed && this.newer(last.feed)) { this.available = last.feed; this.render(); this.announce(); } return; }
+    if (last && Date.now() - last.at < this.gap()) { if (last.feed && this.newer(last.feed)) { this.available = last.feed; this.render(); this.announce(); this.autoWeb(); } return; }
     this.check(false).catch(() => { });
   },
   async init() {
@@ -96,7 +106,8 @@ const Updates = {
     await AppInfo.load();
     this.dismissed = await DB.kvGet('updateDismissed', null);
     this.told = await DB.kvGet('updateTold', null);
-    setTimeout(() => this.daily(), 6000);
+    setTimeout(() => this.daily(), this.platform() === 'web' ? 2500 : 6000);
+    if (this.platform() === 'windows') setTimeout(() => this.lastResult(), 2500);
     setInterval(() => this.daily(), 30 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.daily(); });
   },
@@ -109,7 +120,7 @@ const Updates = {
     this.told = this.key(f); DB.kvSet('updateTold', this.told);
     UI.modal('Quillix Note ' + (f.name || '') + ' is available', [
       f.notes ? h('p', String(f.notes).slice(0, 300)) : null,
-      h('p.muted', this.platform() === 'android' ? 'It downloads inside the app, then Android asks you to install it. Your notes stay as they are.' : AppInfo.portable ? 'This is the portable copy, so the new version opens in your browser to download.' : 'It downloads inside the app and installs over this copy; Quillix Note reopens when it is done. Your notes stay as they are.')].filter(Boolean),
+      h('p.muted', this.platform() === 'android' ? 'It downloads inside the app, then Android asks you to install it. Your notes stay as they are.' : AppInfo.portable ? 'This is the portable copy, so the new version opens in your browser to download.' : 'It downloads inside the app while you keep working, then you choose: restart now, or let it install the next time you close Quillix Note. Your notes stay as they are.')].filter(Boolean),
       [{ label: 'Later', value: false }, { label: 'Update', primary: true, value: true }]).then(go => { if (go) this.update(f); });
   },
   /* slim bar above the notes list while a newer version is out (until "Not now" for that version) */
@@ -150,6 +161,25 @@ const Updates = {
       close() { const back = fill.closest('.modal-back'); if (back) back.remove(); },
     };
   },
+  /* Windows: the update is downloaded and checked; the app stays open. Restart now installs it and opens Quillix Note
+     again; Later installs it when Quillix Note is closed (nothing else to do). */
+  async ready(f) {
+    if (window.Editor && Editor.note && Editor.dirty) { try { await Editor.save(true); } catch (e) { /* keep going */ } }
+    const now = await UI.modal('Quillix Note ' + (f.name || '') + ' is ready', [h('p', 'Restart now to finish updating, or keep working: it installs by itself the next time you close Quillix Note.'), h('p.muted', 'Your notes stay as they are.')],
+      [{ label: 'Later', value: false }, { label: 'Restart now', primary: true, value: true }]);
+    if (!now) { UI.toast('Quillix Note ' + (f.name || '') + ' installs when you close the app.', 6000); return; }
+    if (window.Editor && Editor.note) { try { await Editor.save(true); } catch (e) { /* keep going */ } }
+    try { await window.QuillixNative.applyUpdate(true); }
+    catch (e) { this.fallback(f, (e && e.message ? e.message.replace(/\.?$/, '. ') : '') + 'Opening the download in your browser instead.'); }
+  },
+  /* Windows: how the last update went, said once on the next start */
+  async lastResult() {
+    const N = window.QuillixNative; if (!N || !N.updateResult) return;
+    let r = null; try { r = await N.updateResult(); } catch (e) { return; }
+    if (!r) return;
+    if (r.ok) UI.toast('Quillix Note is now ' + String(r.version || '').replace(/\.0$/, '') + '.', 6000);
+    else UI.toast('The update to ' + (r.wanted || 'the new version') + ' could not be installed. Tap Update to try again, or download it from the Quillix Note page.', 12000);
+  },
   async update(f) {
     f = f || this.available; if (!f || this.busy) return;
     const p = this.platform(), N = window.QuillixNative;
@@ -163,9 +193,10 @@ const Updates = {
       const file = p === 'android' ? { url: f.apk, sha256: f.sha256, size: f.size } : (f.files && f.files.setup) || {};
       if (!N || !N.installUpdate || !/^https:\/\//i.test(file.url || '') || !/^[0-9a-f]{64}$/i.test(file.sha256 || '')) return this.fallback(f);
       bar = this.progress(f.name);
-      const status = await N.installUpdate(file.url, String(file.sha256).toLowerCase(), +file.size || 0, (d, t) => bar.set(d, t));
+      const status = await N.installUpdate(file.url, String(file.sha256).toLowerCase(), +file.size || 0, (d, t) => bar.set(d, t), f.name);
       bar.close();
       if (status === 'permission') UI.toast('Allow Quillix Note to install updates, then come back and tap Update again.', 9000);
+      else if (p === 'windows' && status === 'ready' && N.applyUpdate) await this.ready(f);
       else if (p === 'windows') UI.toast('Installing the update. Quillix Note reopens when it is done.', 9000);
     } catch (e) {
       if (bar) bar.close();

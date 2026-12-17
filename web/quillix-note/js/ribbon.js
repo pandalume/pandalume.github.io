@@ -11,6 +11,60 @@ const Ribbon = {
   DEFAULT_PINS: ['undo', 'redo', 'bold', 'tcolor', 'hcolor', 'ul'],
   _card: null, _back: null, _clones: [], _units: null, _pinned: [],
   phone() { return !!(window.matchMedia && matchMedia('(max-width: 760px)').matches); },
+
+  /* Keyboard rules (touch screens): the text toolbar, All tools and the tool cards never bring the keyboard up, and using
+     them puts it away, so a card is never hidden behind it and the note stays in view. It comes back only when the
+     note's text is tapped or pressed (a caret, a selection). inputmode none keeps the browser from showing it while the
+     text keeps its focus and selection; the Android side hides it at once. */
+  kbInit() {
+    if (this._kbInit) return; this._kbInit = true;
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
+    this.tipInit();
+    document.addEventListener('pointerdown', e => {
+      const t = e.target; if (!t || !t.closest) return;
+      if (t.closest('#textBar, .ribbon, .rb-back, .rb-live, .sp.bubble')) this.kbAway();
+      else if (t.closest('.page .txt')) this.kbBack();
+    }, true);
+  },
+  /* Touch: holding a tool's button shows its name in a small label for a moment, without using the tool (the tap that
+     the hold would end in is dropped). Also set up from kbInit, for every tool of the toolbar, the ribbon and the brush. */
+  tipInit() {
+    const SEL = '#textBar button, #drawBar button, .ribbon button.rb-tool, .rb-live button';
+    let timer = 0, startX = 0, startY = 0, held = null;
+    const clear = () => { clearTimeout(timer); timer = 0; };
+    document.addEventListener('pointerdown', e => {
+      this.tipHide(); clear(); held = null;   // a hold that ended without a click never eats the next tap
+      if (e.pointerType === 'mouse') return;
+      const b = e.target && e.target.closest && e.target.closest(SEL); if (!b) return;
+      startX = e.clientX; startY = e.clientY;
+      timer = setTimeout(() => { timer = 0; held = b; this.tipShow(b); }, 450);
+    }, true);
+    document.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clear(); }, true);
+    document.addEventListener('pointerup', clear, true);
+    document.addEventListener('pointercancel', clear, true);
+    // the tap a hold ends in does nothing; the system's own long-press menu is kept away from the buttons
+    document.addEventListener('click', e => { if (held && e.target && e.target.closest && e.target.closest(SEL) === held) { e.preventDefault(); e.stopImmediatePropagation(); } held = null; }, true);
+    document.addEventListener('contextmenu', e => { if (e.target && e.target.closest && e.target.closest(SEL)) e.preventDefault(); }, true);
+  },
+  tipShow(b) {
+    const label = (b.getAttribute('aria-label') || b.title || '').replace(/\s*\(.*\)$/, ''); if (!label) return;
+    const tip = h('div.tb-tip', { role: 'tooltip' }, label); document.body.append(tip);
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, th = tip.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), above = r.top - th - 8;
+    tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(above > 8 ? above : r.bottom + 8) + 'px';
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* not allowed */ }
+    this._tip = tip; this._tipT = setTimeout(() => this.tipHide(), 1600);
+  },
+  tipHide() { clearTimeout(this._tipT); if (this._tip) { this._tip.remove(); this._tip = null; } },
+  kbAway() {
+    this.kbHeld = true;
+    for (const t of document.querySelectorAll('.page .txt')) t.setAttribute('inputmode', 'none');
+    const n = window.QuillixNative; if (n && n.hideKeyboard) n.hideKeyboard().catch(() => {});
+  },
+  kbBack() {
+    if (!this.kbHeld) return; this.kbHeld = false;
+    for (const t of document.querySelectorAll('.page .txt[inputmode]')) t.removeAttribute('inputmode');
+  },
   isOpen() { return !!this._card; },
 
   /* lays out the phone text toolbar: mode switch, the pinned tools, the All tools button */
@@ -123,7 +177,7 @@ const Ribbon = {
     const head = card.firstChild.offsetHeight || 34;
     this._body.style.maxHeight = Math.max(96, Math.round((bar.top - top - 16) * 0.6) - head) + 'px';
     // a tool's card in front of it moves with it
-    const pop = ColorPicker._pop, b = pop && pop.box.classList.contains('bubble') && this.bubble(pop.anchor);
+    const pop = ColorPicker._pop, b = pop && pop.box.classList.contains('bubble') && this.bubble(pop.anchor, pop.box);
     if (b) this.placeBubble(pop.box, b);
   },
   /* the toolbar moves when the keyboard comes or goes, and not always with a resize or a change the page can watch (seen
@@ -139,24 +193,44 @@ const Ribbon = {
   /* A tool's card from the phone toolbar or the ribbon is a speech bubble, the same width every time (the ribbon's,
      less a margin), pointing at the tool it came from. Like a right-click menu it opens downward when there is room
      below the tool (over the ribbon's lower rows), else upward; it never goes past the top bar or the toolbar. */
-  bubble(anchor) {
+  bubble(anchor, box) {
     if (!anchor || !this.phone() || !Editor.$textBar) return null;
     const c = this.cloneOf(anchor), inBar = !c && anchor.closest && anchor.closest('#textBar');
     if (!c && !inBar) return null;
     const rect = (c || anchor).getBoundingClientRect(); if (!rect.width) return null;
     const topBar = document.getElementById('edBar'), rb = this._card && this._card.getBoundingClientRect();
     const top = (topBar && topBar.offsetParent ? topBar.getBoundingClientRect().bottom : 0) + 8, bottom = Editor.$textBar.getBoundingClientRect().top - 8;
-    return { rect, top, bottom, left: rb ? rb.left + 8 : 12, width: rb ? rb.width - 16 : Math.min(innerWidth - 24, 536) };
+    const left = rb ? rb.left + 8 : 12, width = rb ? rb.width - 16 : Math.min(innerWidth - 24, 536);
+    // a list card from the ribbon (style, size, font, spacing, alignment) opens beside its tool, as tall as the ribbon,
+    // on the side with room, so the rest of the tools stay in view; colour cards need the width and stay above or below
+    if (c && rb && box && !box.classList.contains('sp-color') && box.querySelector('.sp-items,.sz-cols,.sp-iconrow')) {
+      const want = box.classList.contains('sp-slim') ? 184 : box.querySelector('.sp-iconrow') ? 168 : 196, gap = 12;
+      const roomR = rb.right - 8 - (rect.right + gap), roomL = rect.left - gap - (rb.left + 8);
+      const side = roomR >= want ? 'r' : roomL >= want ? 'l' : roomR >= roomL ? 'r' : 'l', room = side === 'r' ? roomR : roomL;
+      if (room >= 140) { const w = Math.min(want, room); return { rect, side, top: rb.top + 8, bottom: rb.bottom - 8, width: w, left: Math.round(side === 'r' ? rect.right + gap : rect.left - gap - w) }; }
+    }
+    // a slim card (font size) keeps its own narrow width, centred on its tool as far as the room allows
+    if (box && box.classList.contains('sp-slim')) { const w = 184; return { rect, top, bottom, width: w, left: Math.round(Math.max(left, Math.min(left + width - w, rect.left + rect.width / 2 - w / 2))) }; }
+    return { rect, top, bottom, left, width };
   },
   placeBubble(box, b) {
     box.style.width = b.width + 'px';
-    const list = box.querySelector('.sp-items'); if (list) list.style.maxHeight = '';
+    box.classList.toggle('side', !!b.side); box.classList.toggle('side-r', b.side === 'r'); box.classList.toggle('side-l', b.side === 'l');
+    if (b.side) {
+      box.classList.remove('up', 'down');
+      const h = Math.round(b.bottom - b.top), cy = b.rect.top + b.rect.height / 2;
+      box.style.height = h + 'px'; box.style.left = b.left + 'px'; box.style.top = Math.round(b.top) + 'px';
+      box.style.setProperty('--taily', Math.round(Math.max(22, Math.min(h - 22, cy - b.top))) + 'px');
+      return;
+    }
+    box.style.height = '';
+    const lists = [...box.querySelectorAll('.sp-items, .sz-col')]; for (const l of lists) l.style.maxHeight = '';
     let bh = box.offsetHeight; const r = b.rect, gap = 12;
     const below = b.bottom - (r.bottom + gap), above = (r.top - gap) - b.top;
     const down = bh <= below || (bh > above && below > above);
     // no room either way (keyboard up): the side with more room, and a list in it scrolls instead of covering the tool
     const room = down ? below : above;
-    if (bh > room && list) { list.style.maxHeight = Math.max(76, list.offsetHeight - (bh - room)) + 'px'; bh = box.offsetHeight; }
+    if (bh > room && lists.length) { const cut = bh - room; for (const l of lists) l.style.maxHeight = Math.max(76, l.offsetHeight - cut) + 'px'; bh = box.offsetHeight; }
     let y = down ? r.bottom + gap : r.top - gap - bh;
     y = Math.max(b.top, Math.min(b.bottom - bh, y));
     box.style.left = b.left + 'px'; box.style.top = Math.round(y) + 'px';

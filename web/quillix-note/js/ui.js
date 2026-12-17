@@ -153,6 +153,8 @@ const UI = {
   page(build) {
     let P = this._pg;
     if (!P) {
+      // the note lets go of the cursor, so Android's cursor handle is not left floating over the page
+      const a = document.activeElement; if (a && a.isContentEditable) { a.blur(); const sl = window.getSelection(); if (sl) sl.removeAllRanges(); }
       const root = h('div.spage', { role: 'dialog', 'aria-modal': 'true' }), head = h('div.spage-head'), body = h('div.spage-body'), tabs = h('div.spage-tabs');
       root.append(head, body, tabs); document.body.append(root);
       P = this._pg = { root, head, body, tabs, stack: [], rid: 0 };

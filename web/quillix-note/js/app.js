@@ -170,6 +170,7 @@ const App = {
     if (!ok || !name.value.trim()) return;
     const rec = f || { id: DB.uid(), created: Date.now() }; rec.name = name.value.trim(); rec.color = color; rec.parentId = par.value || null; rec.modified = Date.now(); rec.deleted = false;
     await DB.putFolder(rec); await this.refresh(); if (!f) { this.view = 'f:' + rec.id; this.renderSide(); this.renderList(); }
+    return rec;
   },
   /* a deleted folder's notes go to the folder above it (or Uncategorised) and its subfolders move up a level */
   async deleteFolder(f) {
@@ -279,6 +280,7 @@ const App = {
     const L = [...this.sel].map(id => this.byId.get(id)).filter(Boolean), F = [...(this.selF || [])].map(id => this.folders.find(f => f.id === id)).filter(Boolean); if (!L.length && !F.length) return; const trash = this.view === 'trash', one = !trash && L.length === 1 && !F.length ? L[0] : null;
     UI.menu(this.$('selMore'), [
       trash || !L.length || F.length ? null : { label: L.every(n => n.pinned) ? 'Unpin' : 'Pin to the top', onClick: () => this.bulk('pin') },
+      !trash && L.length === 2 && !F.length ? { label: 'Compare the two notes', onClick: () => { const [x, y] = L; this.endSelect(); Compare.notes(x, y); } } : null,
       trash || !L.length || F.length ? null : { label: L.length > 1 ? 'Duplicate notes' : 'Duplicate note', disabled: L.every(n => n.locked), onClick: () => this.bulk('dup') },
       one && !one.locked ? { label: 'Tags', value: (one.tags || []).map(t => '#' + t).join(' ') || null, onClick: async () => { this.endSelect(); await this.tagDialog(one); await this.refresh(); } } : null,
       one ? { label: 'Reminder', value: Reminders.active(one) ? Reminders.fmt(one.reminder.at) : null, onClick: () => { this.endSelect(); Reminders.dialog(one, () => this.refresh()); } } : null,
@@ -331,7 +333,7 @@ const App = {
   async emptyTrash() { if (!await UI.confirm('Permanently delete everything in the trash?', 'Empty trash', true)) return; for (const n of this.notes.filter(x => x.trashedAt)) { await DB.deleteNote(n.id); Sync.pushDelete(n.id); } await this.refresh(); },
   async moveDialog(L, F = []) {
     return new Promise(res => {
-      const opts = [{ label: L.length ? 'Uncategorised' : 'Top level', icon: 'folder', onClick: () => go(null) }, ...this.folders.filter(f => !F.some(x => More.descendants(x.id).has(f.id))).map(f => ({ label: '\u00a0\u00a0'.repeat(f._d || 0) + f.name, icon: 'folder', onClick: () => go(f.id) })), { divider: true }, { label: 'New folder…', icon: 'plus', onClick: async () => { await this.folderDialog(); const f = this.folders[this.folders.length - 1]; res(); } }];
+      const opts = [{ label: L.length ? 'Uncategorised' : 'Top level', icon: 'folder', onClick: () => go(null) }, ...this.folders.filter(f => !F.some(x => More.descendants(x.id).has(f.id))).map(f => ({ label: '\u00a0\u00a0'.repeat(f._d || 0) + f.name, icon: 'folder', onClick: () => go(f.id) })), { divider: true }, { label: 'New folder…', icon: 'plus', onClick: async () => { const f = await this.folderDialog(); if (f) { await go(f.id); if (L.length) UI.toast((L.length === 1 ? 'Moved to ' : 'Moved ' + L.length + ' notes to ') + f.name); } else res(); } }];   // the new folder gets what was being moved
       const go = async id => { for (const n of L) { n.folderId = id; n.modified = Date.now(); await DB.putNote(n); } for (const f of F) { f.parentId = id; f.modified = Date.now(); await DB.putFolder(f); } res(); };
       UI.sheet('Move to folder', opts);
     });
@@ -536,6 +538,7 @@ const App = {
       { label: 'Save as template', onClick: () => More.saveTemplateDialog(true) }];
     const more = [
       { label: 'Outline', value: 'Jump between headings', onClick: () => More.outline() },
+      { label: 'Compare with…', value: 'Another note, or text you paste', onClick: () => Compare.withNote(n) },
       { label: More.reading ? 'Stop reading aloud' : 'Read aloud', onClick: () => More.readAloud() },
       { label: 'Version history', value: 'Go back to an earlier copy', disabled: !!n.template, onClick: () => More.versionsDialog() },
       { label: 'Linked from…', value: 'Notes that link to this one', onClick: () => More.backlinks(n) },

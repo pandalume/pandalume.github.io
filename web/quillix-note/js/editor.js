@@ -175,9 +175,24 @@ const Editor = {
     const b = this.curBlock(), cur = b ? (/^(H1|H2|H3|BLOCKQUOTE|PRE)$/.test(b.tagName) ? b.tagName.toLowerCase() : 'p') : 'p';
     Panel.list(x, this.STYLES.map(([v, l, st]) => ({ value: v, label: l, style: st })), cur, v => { this.exec('formatBlock', v); this.updateFormatUI(); }, { cls: 'sp-style' });
   },
+  /* Font size: a slim card with two columns that scroll on their own: common sizes on the left, every size from 6 to
+     100 on the right (odd, even, anything in between). The current size is lit and centred in both. */
+  SIZE_COMMON: [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96],
   sizePanel(x) {
-    const e = this.caretEl(), cur = e ? Math.round(parseFloat(getComputedStyle(e).fontSize)) : this.fontPx;
-    Panel.list(x, this.SIZES.map(n => ({ value: n, label: String(n) })), cur, v => { this.setSizePx(v); this.updateFormatUI(); }, { cls: 'sp-size' });
+    if (Panel.isOpen(x)) { Panel.close(); return; }
+    const e = this.caretEl(), cur = this.pendingPx() || (e ? Math.round(parseFloat(getComputedStyle(e).fontSize)) : this.fontPx), cols = [];
+    const pick = v => {
+      const run = () => { this.setSizePx(v); this.updateFormatUI(); };
+      if (!Ribbon.isOpen()) { Panel.close(); run(); return; }   // opened from the ribbon: stays open to try another
+      run(); for (const c of cols) for (const b of c.children) b.classList.toggle('on', +b.dataset.v === v);
+    };
+    const col = (vals, cap) => {
+      const c = h('div.sz-col', { role: 'listbox', 'aria-label': cap + ' font sizes' }, vals.map(v => h('button.sz-item' + (v === cur ? '.on' : ''), { type: 'button', role: 'option', 'data-v': v, onclick: () => pick(v) }, String(v))));
+      cols.push(c); return h('div.sz-c', h('div.sz-cap', cap), c);
+    };
+    const every = []; for (let n = 6; n <= 100; n++) every.push(n);
+    Panel.open(x, { list: true, close: false, cls: 'sp-size.sp-slim', body: h('div.sz-cols', col(this.SIZE_COMMON, 'Common'), col(every, 'Every')) });
+    for (const c of cols) { const on = c.querySelector('.on'); if (on) c.scrollTop = on.offsetTop - c.clientHeight / 2 + on.offsetHeight / 2; }
   },
   fontPanel(x) {
     const e = this.caretEl(), fam = e ? getComputedStyle(e).fontFamily : '', cur = (this.FONTS.find(([v]) => fam && fam.replace(/["']/g, '').startsWith(v.replace(/["']/g, '').split(',')[0])) || [])[0];
@@ -195,7 +210,7 @@ const Editor = {
   updateFormatUI() {
     if (!this.sizeBtn || this.mode !== 'text') return;
     const e = this.caretEl(); if (!e) return;
-    const cs = getComputedStyle(e), px = Math.round(parseFloat(cs.fontSize) || this.fontPx);
+    const cs = getComputedStyle(e), px = this.pendingPx() || Math.round(parseFloat(cs.fontSize) || this.fontPx);
     const l = this.sizeBtn.querySelector('.ddl'); if (l && l.textContent !== String(px)) l.textContent = px;
     const q = c => { try { return document.queryCommandState(c); } catch (err) { return false; } };
     for (const [id, c] of [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough'], ['sup', 'superscript'], ['sub', 'subscript']]) if (this.fmtBtns[id]) this.fmtBtns[id].classList.toggle('on', q(c));
@@ -214,6 +229,7 @@ const Editor = {
     const idx = id => { const i = order.indexOf(id); return i < 0 ? 1e6 + U.findIndex(u => u.id === id) : i; };
     const list = U.slice().sort((a, b) => idx(a.id) - idx(b.id)).filter(u => !hidden.has(u.id));
     /* phones: no sideways scrolling; the first tools stay on the toolbar and the rest are in the ribbon (ribbon.js) */
+    if (kind === 'txt') Ribbon.kbInit();
     if (kind === 'txt' && Ribbon.phone()) { Ribbon.layout(this, bar, U, list); this.watchPhone(); return; }
     if (kind === 'txt') { Ribbon.close(); bar.querySelectorAll('.tpins,.rb-btn').forEach(e => e.remove()); this.watchPhone(); }
     /* the mode switch (phones) stays put; only the tools next to it scroll sideways */
@@ -263,9 +279,11 @@ const Editor = {
       const c = clone(el); c.classList.remove('on'); return c;
     };
     const list = h('div.pg-card.dlist');
+    let pins = 0;   // phone: the tools that are on and among the first six are the ones on the toolbar, lit in the list
     for (const id of order) {
-      const u = U.find(x => x.id === id), on = !hidden.has(id), grip = h('span.dgrip', { role: 'button', 'aria-label': 'Drag to move ' + u.label, title: 'Drag to move', html: ico('grip', 20) });
-      const row = h('div.prow.drow' + (on ? '' : '.off'), { 'data-id': id }, grip, h('span.dico', iconOf(u)), h('span.pl', h('span.pt', u.label)),
+      const u0 = U.find(x => x.id === id), pin = pinned && !hidden.has(id) && pins++ < Ribbon.PINS;
+      const u = u0, on = !hidden.has(id), grip = h('span.dgrip', { role: 'button', 'aria-label': 'Drag to move ' + u.label, title: 'Drag to move', html: ico('grip', 20) });
+      const row = h('div.prow.drow' + (on ? '' : '.off') + (pin ? '.pin' : ''), { 'data-id': id }, grip, h('span.dico', iconOf(u)), h('span.pl', h('span.pt', u.label)),
         h('button.dsw', { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': (on ? 'Hide ' : 'Show ') + u.label, onclick: () => { on ? hidden.add(id) : hidden.delete(id); apply({ order, hidden: [...hidden] }); } }, h('span.sw' + (on ? '.on' : ''))));
       grip.addEventListener('pointerdown', e => UI.dragSort(e, row, list, ids => apply({ order: ids, hidden: [...hidden] })));
       list.append(row);
@@ -618,7 +636,24 @@ const Editor = {
     for (const m of made) m.querySelectorAll('[style*="font-size"]').forEach(x => { x.style.fontSize = ''; if (!x.getAttribute('style').trim()) x.removeAttribute('style'); });
     this._cmdAt = performance.now();
     if (made.length) { const r = document.createRange(); r.setStartBefore(made[0]); r.setEndAfter(made[made.length - 1]); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); this.lastRange = r.cloneRange(); }
+    // only a cursor: the browser keeps the size for the next letters as its largest size; it is swapped for the size
+    // picked as soon as they are typed (pendingSize), and the size box shows the pick meanwhile
+    const sel = window.getSelection();
+    this._pendPx = !made.length && sel.rangeCount && sel.isCollapsed ? { px, node: sel.anchorNode, off: sel.anchorOffset } : null;
     this.fitPage(this.curPage || this.doc.pages[0]); this.touch();
+  },
+  /* the size picked with only a cursor, while the cursor has not moved */
+  pendingPx() { const p = this._pendPx, s = window.getSelection(); return p && s.rangeCount && s.isCollapsed && s.anchorNode === p.node && s.anchorOffset === p.off ? p.px : 0; },
+  pendingSize(txt) {
+    const p = this._pendPx; if (!p) return;
+    const bits = [...txt.querySelectorAll('font[size="7"], span[style*="xxx-large"]')]; if (!bits.length) { this._pendPx = null; return; }
+    const s = window.getSelection(), a = s.rangeCount ? [s.anchorNode, s.anchorOffset] : null;
+    for (const f of bits) {
+      if (f.tagName === 'SPAN') { f.style.fontSize = p.px + 'px'; continue; }
+      const sp = document.createElement('span'); sp.style.fontSize = p.px + 'px'; f.parentNode.insertBefore(sp, f); while (f.firstChild) sp.appendChild(f.firstChild); f.remove();
+    }
+    if (a && a[0] && a[0].isConnected) { const r = document.createRange(); r.setStart(a[0], Math.min(a[1], a[0].nodeType === 3 ? a[0].length : a[0].childNodes.length)); r.collapse(true); s.removeAllRanges(); s.addRange(r); this.lastRange = r.cloneRange(); }
+    this._pendPx = null;
   },
   stepSize(dir) {
     const t = this.activeEl(); if (!t) return; this.restoreSel(t);
@@ -1055,6 +1090,7 @@ const Editor = {
   makePageEl(page, at) {
     const el = h('section.page', { 'data-id': page.id });
     const bg = h('canvas.bg'), txt = h('div.txt', { contenteditable: this.reading ? 'false' : 'true', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' });
+    if (Ribbon.kbHeld) txt.setAttribute('inputmode', 'none');   // the keyboard was put away by the toolbar (ribbon.js)
     const layer = new InkLayer(page, this), pn = h('div.pn');
     el.append(bg, txt, layer.el, pn);
     txt.innerHTML = SAN.clean(page.html || '');
@@ -1252,7 +1288,7 @@ const Editor = {
     });
     txt.addEventListener('compositionstart', () => { this._composing = true; });
     txt.addEventListener('compositionend', () => { this._composing = false; if (this.paged()) this.queueReflow(page); });
-    txt.addEventListener('input', e => { this.hideLinkPop(); try { More.linkInput(e, txt); More.mdInput(e, txt); More.slashInput(e, txt); More.autoLink(e); } catch (err) { console.warn(err); } if (this.autoMath && e.inputType === 'insertText' && e.data === '=') this.tryAutoMath(); this.fitPage(page); this.touch(); });
+    txt.addEventListener('input', e => { if (this._pendPx) this.pendingSize(txt); this.hideLinkPop(); try { More.linkInput(e, txt); More.mdInput(e, txt); More.slashInput(e, txt); More.autoLink(e); } catch (err) { console.warn(err); } if (this.autoMath && e.inputType === 'insertText' && e.data === '=') this.tryAutoMath(); this.fitPage(page); this.touch(); });
     txt.addEventListener('click', e => {
       const t = e.target;
       if (t.tagName === 'VIDEO' && !this.reading) { if (this.selImg !== t) this.showImgBar(t); return; }
@@ -1643,7 +1679,7 @@ const Editor = {
     } catch (e) { /* thumbnails are optional */ }
   },
   async close(silent) {
-    Ribbon.close(); Tools.stopPaint(true);
+    Ribbon.close(); Ribbon.kbBack(); Tools.stopPaint(true);
     if (!this.note) return;
     Nav.remember(); Nav.hide();
     this.hideZoomHint(); this.hideLinkPop();

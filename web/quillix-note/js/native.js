@@ -36,6 +36,7 @@ if (!window.Boot) { var bt = document.getElementById('boot'); if (bt) bt.remove(
     /* while text is selected the note runs behind the keyboard (Editor.selectAssist); resolves {ok} (Android 11+) */
     kbOverlay: function (on) { return P.kbOverlay({ on: !!on }).catch(function () { return { ok: false }; }); },
     selHold: function (on) { return P.selHold({ on: !!on }).catch(function () { return { ok: false }; }); },
+    hideKeyboard: function () { return P.hideKeyboard ? P.hideKeyboard({}).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }); },
     toolsOpen: function (on) { return P.toolsOpen ? P.toolsOpen({ on: !!on }).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }); },
     selEdge: function (o) { return P.selEdge ? P.selEdge(o || { on: false }).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }); },
     /* handwriting to text with Google ML Kit on the phone: payload is JSON {lang, download, lines}; resolves to the text */
