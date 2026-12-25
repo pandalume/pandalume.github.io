@@ -427,6 +427,7 @@ const App = {
   handleBack() {
     if (ColorPicker._pop) { ColorPicker.closePopover(); return true; }
     if (Ribbon.isOpen()) { Ribbon.close(); return true; }
+    if (typeof Quick !== 'undefined' && Quick.isOpen()) { Quick.close(); return true; }
     if (document.querySelector('.modal-back:not(.out)')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
     const sh = [...document.querySelectorAll('.sheet-back:not(.out)')].pop(); if (sh) { sh._close ? sh._close() : sh.remove(); return true; }
     if (UI.pageBack()) return true;
@@ -666,7 +667,8 @@ const App = {
       { head: 'Toolbars' },
       { card: [
         { label: 'Customise pen toolbar', sub: 'Choose and reorder the handwriting tools', more: true, onClick: () => Editor.customizeBar('draw') },
-        { label: 'Customise text toolbar', sub: 'Choose and reorder the typing tools', more: true, onClick: () => Editor.customizeBar('txt') }] },
+        { label: 'Customise text toolbar', sub: 'Choose and reorder the typing tools', more: true, onClick: () => Editor.customizeBar('txt') },
+        { label: 'Quick tools', sub: 'The floating bubble in a note: choose its tools, or hide it', more: true, onClick: () => Quick.customize() }] },
       { head: 'Typing' },
       { card: [
         { label: 'Slash menu', toggle: P.slashMenu !== false, sub: 'Type / at the start of a line for headings, lists, tables…', onToggle: on => { P.slashMenu = on; this.savePrefs(); } },

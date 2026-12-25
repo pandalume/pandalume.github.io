@@ -16,15 +16,70 @@ const Ribbon = {
      them puts it away, so a card is never hidden behind it and the note stays in view. It comes back only when the
      note's text is tapped or pressed (a caret, a selection). inputmode none keeps the browser from showing it while the
      text keeps its focus and selection; the Android side hides it at once. */
+  /* The keyboard on phones (touch only):
+     - Touching the toolbar, All tools or a card sends the keyboard away and keeps it away (kbAway). A tool touched while
+       the keyboard was up still works with that one tap: the toolbar slides down under the finger as the keyboard goes,
+       so the finger lifts somewhere else and the browser drops the tap; the tool is then used all the same (_pend).
+     - Touching the text never brings the keyboard up under the finger (the app): it waits until the finger has lifted
+       and no second tap follows (a double tap selects a word), as in Samsung Notes, then comes up and the cursor or the
+       selection is moved above it and the toolbar (Editor.revealSel). Android reports the finger (QX_finger), also the
+       lift after a long press that became a selection, which the page itself never hears about. */
   kbInit() {
     if (this._kbInit) return; this._kbInit = true;
     if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
     this.tipInit();
+    const BAR = '#textBar, .ribbon, .rb-back, .rb-live, .sp.bubble, .qk';
+    const fire = () => { const p = this._pend; this._pend = null; if (p && p.btn.isConnected && !p.btn.disabled) p.btn.click(); };
     document.addEventListener('pointerdown', e => {
       const t = e.target; if (!t || !t.closest) return;
-      if (t.closest('#textBar, .ribbon, .rb-back, .rb-live, .sp.bubble')) this.kbAway();
-      else if (t.closest('.page .txt')) this.kbBack();
+      this._pend = null;
+      if (t.closest(BAR)) {
+        const b = t.closest('button');
+        if (b && this.kbIsUp()) this._pend = { btn: b, x: e.clientX, y: e.clientY, at: performance.now() };
+        this.kbAway();
+      } else if (t.closest('.page .txt')) this.kbTouch(e);
     }, true);
+    document.addEventListener('pointermove', e => { const p = this._pend; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 24) this._pend = null; }, true);
+    // the tap that the moving toolbar dropped: if the click lands anywhere but that tool, the tool is used instead
+    document.addEventListener('click', e => {
+      const p = this._pend; if (!p) return;
+      if (e.target && e.target.closest && e.target.closest('button') === p.btn) { this._pend = null; return; }
+      e.preventDefault(); e.stopImmediatePropagation(); fire();
+    }, true);
+    const lift = () => { const p = this._pend; if (!p) return; if (performance.now() - p.at > 440) { this._pend = null; return; } setTimeout(() => { if (this._pend === p) fire(); }, 80); };
+    document.addEventListener('pointerup', lift, true);
+    document.addEventListener('pointercancel', lift, true);
+    window.QX_finger = d => { this._native = true; this._finger = d === 1 || d === '1'; if (this._finger) clearTimeout(this._kbT); else this.kbLift(); };
+    const up = e => { if (!this._native && e.pointerType !== 'mouse' && e.type === 'pointerup') { this._finger = false; this.kbLift(); } };
+    document.addEventListener('pointerup', up, true);
+  },
+  kbIsUp() { const k = window.Editor && Editor._kbNative; return !!(k && k.up); },
+  /* the keyboard waits for the finger only in the app (it brings it up itself); a browser keeps its own way */
+  kbCanWait() { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && window.QuillixNative && QuillixNative.showKeyboard); },
+  kbTouch(e) {
+    if (e.pointerType === 'mouse') return;
+    clearTimeout(this._kbT);
+    if (this.kbIsUp() || !this.kbCanWait()) { this._gate = false; this.kbBack(); return; }
+    this._gate = true;
+    for (const t of document.querySelectorAll('.page .txt')) t.setAttribute('inputmode', 'none');
+    // Android's "finger down" and "lifted" and the page's own touch can arrive in either order: if the lift was already
+    // reported (a quick tap), the wait starts now; without the Android side, the page's own lift is used
+    if (this._native ? !this._finger : false) this.kbLift(); else if (!this._native) this._finger = true;
+  },
+  kbLift() {
+    if (!this._gate) return;
+    clearTimeout(this._kbT);
+    this._kbT = setTimeout(() => {
+      if (this._finger || !this._gate) return;
+      this._gate = false;
+      const a = document.activeElement, inText = !!(a && a.isContentEditable && a.closest('.page'));
+      if (!inText) { if (!this.kbHeld) this.kbBack(); return; }   // the tap did not end in the text (a link, a tick box)
+      this.kbBack();
+      setTimeout(() => QuillixNative.showKeyboard(), 30);
+      // once it is up (or has not come within a second), the cursor or the selection's end is brought above it
+      const t0 = performance.now(), wait = () => { if (this.kbIsUp() || performance.now() - t0 > 1000) setTimeout(() => window.Editor && Editor.revealSel && Editor.revealSel(), 120); else requestAnimationFrame(wait); };
+      requestAnimationFrame(wait);
+    }, 320);
   },
   /* Touch: holding a tool's button shows its name in a small label for a moment, without using the tool (the tap that
      the hold would end in is dropped). Also set up from kbInit, for every tool of the toolbar, the ribbon and the brush. */
@@ -62,7 +117,7 @@ const Ribbon = {
     const n = window.QuillixNative; if (n && n.hideKeyboard) n.hideKeyboard().catch(() => {});
   },
   kbBack() {
-    if (!this.kbHeld) return; this.kbHeld = false;
+    if (!this.kbHeld && !document.querySelector('.page .txt[inputmode]')) return; this.kbHeld = false;
     for (const t of document.querySelectorAll('.page .txt[inputmode]')) t.removeAttribute('inputmode');
   },
   isOpen() { return !!this._card; },

@@ -264,12 +264,12 @@ const Editor = {
     const order = U.slice().sort((a, b) => idx(a.id) - idx(b.id)).map(u => u.id);
     const apply = cfgNew => { this.barCfg[key] = cfgNew; this.savePrefs(); this.layoutBar(kind); if (kind === 'draw' && this.syncDrawUI) this.syncDrawUI(); UI.pageRefresh(); };
     const clone = el => { const c = el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); c.setAttribute('tabindex', '-1'); c.removeAttribute('title'); return c; };
-    /* the preview is the toolbar as it will look in a note, and scrolls sideways the same way */
+    /* the preview is the toolbar as it will look in a note (on a computer it scrolls sideways the same way; on a phone it fits) */
     const sc = h('div.tscroll'); let lg = null;
     let shown = 0;
     for (const id of order) { if (hidden.has(id) || (pinned && shown >= Ribbon.PINS)) continue; const u = U.find(x => x.id === id); if (!pinned && lg !== null && u.g !== lg) sc.append(h('span.tsep')); lg = u.g; sc.append(...u.els.map(clone)); shown++; }
     sc.append(pinned ? h('span.tb.rb-btn', { html: ico('grid', 22), style: { marginLeft: 'auto' } }) : h('span.tb.cust-btn', { html: ico('settings', 18) }));
-    const prev = h('div.toolbar.tb-preview', { 'aria-hidden': 'true' }, clone(this.quickGroup(kind)), sc);
+    const prev = h('div.toolbar.tb-preview' + (pinned ? '.tb-fit' : ''), { 'aria-hidden': 'true' }, clone(this.quickGroup(kind)), sc);
     /* each tool's own toolbar icon, drawn at list size (pens keep their pen picture; favourite pens and colour get a symbol) */
     const iconOf = u => {
       const el = u.els[0];
@@ -641,6 +641,25 @@ const Editor = {
     const sel = window.getSelection();
     this._pendPx = !made.length && sel.rangeCount && sel.isCollapsed ? { px, node: sel.anchorNode, off: sel.anchorOffset } : null;
     this.fitPage(this.curPage || this.doc.pages[0]); this.touch();
+  },
+  /* The cursor, or the moving end of a selection, brought into the part of the note that is really on screen: below the
+     top bar and above the toolbar and the keyboard. Used when the keyboard comes up after a tap or a selection. */
+  revealSel(smooth = true) {
+    const s = window.getSelection(); if (!s.rangeCount || !this.$scroll) return 0;
+    const n = s.focusNode, o = s.focusOffset; if (!n || !this.$ed || !this.$ed.contains(n)) return 0;
+    const r = document.createRange(); try { r.setStart(n, o); r.collapse(true); } catch (e) { return 0; }
+    let b = r.getClientRects()[0]; if (!b) { const e = n.nodeType === 3 ? n.parentElement : (n.childNodes[Math.min(o, n.childNodes.length - 1)] || n); b = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; }
+    if (!b || (!b.height && !b.top)) return 0;
+    const head = document.getElementById('edBar'), bar = document.getElementById('textBar'), kb = this._kbNative;
+    const top = (head ? head.getBoundingClientRect().bottom : 0) + 12;
+    const br = bar && bar.getClientRects().length ? bar.getBoundingClientRect() : null;
+    let bottom = br && br.height ? br.top : kb && kb.up && kb.top != null ? kb.top : (window.visualViewport ? visualViewport.height : innerHeight);
+    bottom -= 16;
+    const dy = b.bottom > bottom ? b.bottom - bottom + 8 : b.top < top ? b.top - top : 0;
+    if (Math.abs(dy) < 2) return 0;
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.$scroll.scrollBy({ top: dy, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    return dy;
   },
   /* the size picked with only a cursor, while the cursor has not moved */
   pendingPx() { const p = this._pendPx, s = window.getSelection(); return p && s.rangeCount && s.isCollapsed && s.anchorNode === p.node && s.anchorOffset === p.off ? p.px : 0; },
@@ -1066,6 +1085,7 @@ const Editor = {
     Nav.hide();
     requestAnimationFrame(() => { if (this.doc === doc) { for (const p of doc.pages) this.fitPage(p); requestAnimationFrame(() => { if (this.doc === doc) Nav.restore(note.id); }); } });   // open where you left off
     Tools.stopPaint(true); Tools.dirty();
+    if (typeof Quick !== 'undefined') requestAnimationFrame(() => Quick.show());
     if (opts.focusTitle) this.$title.focus(); else if (this.mode === 'text' && opts.focusText !== false && !this.hasText()) { const t = this.els.get(this.doc.pages[0].id)?.txt; t && t.focus(); }
   },
   hasInk() { return this.doc.pages.some(p => p.strokes.length); },
@@ -1090,7 +1110,7 @@ const Editor = {
   makePageEl(page, at) {
     const el = h('section.page', { 'data-id': page.id });
     const bg = h('canvas.bg'), txt = h('div.txt', { contenteditable: this.reading ? 'false' : 'true', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' });
-    if (Ribbon.kbHeld) txt.setAttribute('inputmode', 'none');   // the keyboard was put away by the toolbar (ribbon.js)
+    if (Ribbon.kbHeld || Ribbon._gate) txt.setAttribute('inputmode', 'none');   // the keyboard was put away by the toolbar (ribbon.js)
     const layer = new InkLayer(page, this), pn = h('div.pn');
     el.append(bg, txt, layer.el, pn);
     txt.innerHTML = SAN.clean(page.html || '');
@@ -1679,7 +1699,7 @@ const Editor = {
     } catch (e) { /* thumbnails are optional */ }
   },
   async close(silent) {
-    Ribbon.close(); Ribbon.kbBack(); Tools.stopPaint(true);
+    Ribbon.close(); Ribbon.kbBack(); Tools.stopPaint(true); if (typeof Quick !== 'undefined') Quick.close(true);
     if (!this.note) return;
     Nav.remember(); Nav.hide();
     this.hideZoomHint(); this.hideLinkPop();

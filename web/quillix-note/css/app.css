@@ -568,6 +568,8 @@ input[type=range]{touch-action:none}
 .tbp-card{padding:8px}
 .toolbar.tb-preview{border:0;border-radius:14px;background:var(--surface2);min-height:52px}
 .toolbar.tb-preview .tb,.toolbar.tb-preview button{cursor:default}
+/* phone preview: the same few tools as the toolbar, sharing the card's width (the card is narrower than the screen), never scrolling */
+.toolbar.tb-preview.tb-fit .tscroll{overflow:hidden;gap:0}.toolbar.tb-preview.tb-fit .tscroll>*{flex:1 1 0;min-width:0;padding-left:0;padding-right:0}.toolbar.tb-preview.tb-fit .tscroll>.rb-btn{flex:1 1 0;margin-left:2px}
 .dlist .drow{cursor:default;min-height:58px;padding:6px 12px 6px 4px;gap:8px}
 .dlist .drow:hover{background:transparent}
 .dgrip{flex:none;display:grid;place-items:center;width:40px;height:44px;color:var(--muted);cursor:grab;touch-action:none;border-radius:10px}
@@ -892,3 +894,41 @@ button.wcount.sel{color:var(--accent-text)}
 @media(prefers-reduced-motion:no-preference){.cmp-now{animation:cmpNow .5s ease-out}@keyframes cmpNow{from{opacity:.4}to{opacity:1}}}
 :root[data-theme=dark] .d-del,:root[data-theme=dark] .p-del,:root[data-theme=dark] .d-chg s{color:#ff8787}:root[data-theme=dark] .d-ins,:root[data-theme=dark] .p-ins,:root[data-theme=dark] .d-chg ins{color:#8ce99a}:root[data-theme=dark] .d-mov,:root[data-theme=dark] .cmp-tag{color:#b197fc}
 @media(prefers-color-scheme:dark){:root[data-theme=system] .d-del,:root[data-theme=system] .p-del,:root[data-theme=system] .d-chg s{color:#ff8787}:root[data-theme=system] .d-ins,:root[data-theme=system] .p-ins,:root[data-theme=system] .d-chg ins{color:#8ce99a}:root[data-theme=system] .d-mov,:root[data-theme=system] .cmp-tag{color:#b197fc}}
+/* Quick tools (1.5.12): see-through 3D bubbles at the top right of a note */
+.qk{position:absolute;inset:0;pointer-events:none;z-index:40;--qk-top:70px}
+.qk[hidden]{display:none}
+.qk-scrim{position:fixed;inset:0;pointer-events:none;background:rgba(8,6,20,.22);opacity:0;transition:opacity .22s ease}
+.qk.open .qk-scrim{pointer-events:auto;opacity:1}
+:root[data-theme=light] .qk-scrim{background:rgba(30,20,70,.1)}
+@media(prefers-color-scheme:light){:root[data-theme=system] .qk-scrim{background:rgba(30,20,70,.1)}}
+.qk-b{position:relative;display:flex;align-items:center;justify-content:center;width:46px;height:46px;padding:0;border-radius:50%;color:var(--accent-text);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;
+  background:radial-gradient(120% 120% at 32% 24%,rgba(255,255,255,.42) 0%,rgba(255,255,255,.12) 26%,rgba(255,255,255,.03) 52%,rgba(255,255,255,0) 64%),radial-gradient(90% 90% at 70% 85%,color-mix(in srgb,var(--accent) 22%,transparent) 0%,transparent 70%),color-mix(in srgb,var(--panel) 40%,transparent);
+  -webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);border:1px solid rgba(255,255,255,.26);
+  box-shadow:inset 0 -7px 14px rgba(0,0,0,.2),inset 0 2px 5px rgba(255,255,255,.34),0 10px 22px rgba(0,0,0,.26),0 2px 5px rgba(0,0,0,.16)}
+.qk-b::after{content:'';position:absolute;top:5px;left:10px;width:17px;height:9px;border-radius:50%;background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,0));transform:rotate(-24deg);pointer-events:none}
+:root[data-theme=light] .qk-b{border-color:rgba(255,255,255,.7);box-shadow:inset 0 -7px 14px rgba(40,30,90,.1),inset 0 2px 5px rgba(255,255,255,.8),0 10px 22px rgba(40,30,90,.18),0 2px 5px rgba(40,30,90,.1)}
+@media(prefers-color-scheme:light){:root[data-theme=system] .qk-b{border-color:rgba(255,255,255,.7);box-shadow:inset 0 -7px 14px rgba(40,30,90,.1),inset 0 2px 5px rgba(255,255,255,.8),0 10px 22px rgba(40,30,90,.18),0 2px 5px rgba(40,30,90,.1)}}
+.qk-main{position:absolute;right:14px;top:var(--qk-top);width:50px;height:50px;pointer-events:auto;transition:opacity .25s ease,transform .25s ease}
+.qk-i{display:flex;align-items:center;justify-content:center;line-height:0}
+.qk-main .qk-i{position:absolute;inset:0;transition:opacity .2s ease,transform .3s cubic-bezier(.34,1.4,.64,1)}
+.qk-main .qk-x{opacity:0;transform:rotate(-90deg) scale(.6)}
+.qk.open .qk-main .qk-bolt{opacity:0;transform:rotate(90deg) scale(.6)}
+.qk.open .qk-main .qk-x{opacity:1;transform:none}
+.qk.open .qk-main{color:var(--on-accent);background:radial-gradient(120% 120% at 32% 24%,rgba(255,255,255,.45) 0%,rgba(255,255,255,.12) 28%,rgba(255,255,255,0) 60%),color-mix(in srgb,var(--accent) 78%,transparent)}
+.qk.quiet:not(.open) .qk-main{opacity:.32;transform:scale(.86)}
+.qk.drag .qk-main{transform:scale(1.08);transition:none}
+#editor.seldrag .qk{display:none}   /* nothing extra to draw while a selection is dragged */
+.qk.quiet:not(.open) .qk-main{-webkit-backdrop-filter:none;backdrop-filter:none}   /* faint and see-through while scrolling: no blur to redraw every frame */
+.qk-list{position:absolute;inset:0}
+.qk-item{position:absolute;right:16px;opacity:0;transform:translateY(var(--from)) scale(.4);transition:opacity .16s ease var(--dr),transform .26s cubic-bezier(.4,0,.6,1) var(--dr)}
+.qk.open .qk-item{opacity:1;transform:none;pointer-events:auto;transition:opacity .18s ease var(--d),transform .36s cubic-bezier(.34,1.45,.64,1) var(--d)}
+.qk-item[disabled]{opacity:.4!important;cursor:default}
+.qk-edit{width:36px;height:36px;right:21px;color:var(--muted)}
+.qk-l{position:absolute;right:calc(100% + 10px);top:50%;white-space:nowrap;font-size:14px;font-weight:500;line-height:1;color:var(--text);padding:8px 12px;border-radius:999px;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--panel-line);box-shadow:0 4px 12px var(--lift);
+  opacity:0;transform:translate(8px,-50%);transition:opacity .16s ease,transform .22s ease;pointer-events:none}
+.qk.open .qk-l{opacity:1;transform:translate(0,-50%);transition-delay:calc(var(--d) + 80ms)}
+.qk-item:focus-visible,.qk-main:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(hover:hover){.qk-item:not([disabled]):hover{filter:brightness(1.15)}}
+.qk-dico{color:var(--accent-text);display:inline-flex}
+@media(prefers-reduced-motion:reduce){.qk-item,.qk.open .qk-item{transform:none!important;transition:opacity .12s ease!important}.qk-main,.qk-main .qk-i,.qk-l{transition:opacity .12s ease!important}.qk.quiet:not(.open) .qk-main{transform:none}}
